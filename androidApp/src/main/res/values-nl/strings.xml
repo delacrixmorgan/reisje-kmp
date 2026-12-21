@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_small_label">Volgende trein</string>
+    <string name="widget_small_description">Minuten tot de volgende trein op één route.</string>
+    <string name="widget_medium_label">Volgende treinen</string>
+    <string name="widget_medium_description">De volgende trein groot, en de drie daarna.</string>
+
+    <string name="widget_min">min</string>
+    <string name="widget_hours">u</string>
+    <string name="widget_now">Nu</string>
+    <string name="widget_then">dan %1$s</string>
+    <string name="widget_preview_then">dan 7, 11</string>
+    <string name="widget_no_more_trains">Vannacht geen treinen meer</string>
+    <string name="widget_first_train">Eerste trein %1$s</string>
+    <string name="widget_no_times">Nog geen tijden</string>
+    <string name="widget_open_to_update">Tik om de tijden bij te werken.</string>
+    <string name="widget_route_deleted">Route verwijderd</string>
+    <string name="widget_pick_another">Tik om een andere route te kiezen.</string>
+    <string name="widget_no_routes">Nog geen routes</string>
+    <string name="widget_add_route">Tik om er een toe te voegen in Reisje.</string>
+
+    <string name="widget_a11y_route">%1$s naar %2$s</string>
+    <string name="widget_a11y_leaving_now">vertrekt nu</string>
+    <plurals name="widget_a11y_leaves_in">
+        <item quantity="one">vertrekt over %1$d minuut</item>
+        <item quantity="other">vertrekt over %1$d minuten</item>
+    </plurals>
+</resources>

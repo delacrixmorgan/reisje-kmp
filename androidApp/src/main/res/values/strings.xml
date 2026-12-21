@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Android app's own strings: the launcher label and the widgets (Glance can't use Compose resources). Dutch in values-nl. -->
+<resources>
+    <string name="app_name" translatable="false">Reisje</string>
+
+    <!-- The widget list -->
+    <string name="widget_small_label">Next train</string>
+    <string name="widget_small_description">Minutes to the next train on one route.</string>
+    <string name="widget_medium_label">Next trains</string>
+    <string name="widget_medium_description">The next train big, and the three after it.</string>
+
+    <!-- On the widget -->
+    <string name="widget_min">min</string>
+    <string name="widget_hours">h</string>
+    <string name="widget_now">Now</string>
+    <!-- Small widget: "then 7, 11" (minutes) -->
+    <string name="widget_then">then %1$s</string>
+    <!-- The widget list's static preview (the design's sample at 08:12) -->
+    <string name="widget_preview_then">then 7, 11</string>
+    <string name="widget_no_more_trains">No more trains tonight</string>
+    <string name="widget_first_train">First train %1$s</string>
+    <string name="widget_no_times">No times yet</string>
+    <string name="widget_open_to_update">Tap to update the times.</string>
+    <string name="widget_route_deleted">Route deleted</string>
+    <string name="widget_pick_another">Tap to pick another route.</string>
+    <string name="widget_no_routes">No routes yet</string>
+    <string name="widget_add_route">Tap to add one in Reisje.</string>
+
+    <!-- TalkBack: "To work. Zaandam to Amsterdam C. 08:14, leaves in 2 minutes." -->
+    <string name="widget_a11y_route">%1$s to %2$s</string>
+    <string name="widget_a11y_leaving_now">leaving now</string>
+    <plurals name="widget_a11y_leaves_in">
+        <item quantity="one">leaves in %1$d minute</item>
+        <item quantity="other">leaves in %1$d minutes</item>
+    </plurals>
+</resources>

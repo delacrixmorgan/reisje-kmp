@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "reisje-proxy",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "NS_BASE_URL": "https://gateway.apiportal.ns.nl/reisinformatie-api/api"
+  },
+  // Requests to NS per client (IP address) per minute, counted in each Cloudflare location. Cached answers don't count.
+  // Generous on purpose: phones on one mobile network can share an address. `period` can only be 10 or 60.
+  "ratelimits": [
+    { "name": "NS_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }
+  ]
+  // NS_API_KEY is a secret: `npx wrangler secret put NS_API_KEY` (deployed) or proxy/.dev.vars (local, git-ignored).
+}

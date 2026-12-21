@@ -1,0 +1,2 @@
+/* The location prompt. Shown after "Use my location" on the Nearest station screen. */
+"NSLocationWhenInUseUsageDescription" = "Reisje uses your location once, to fill in the nearest station when you add a route. It isn’t stored or shared.";

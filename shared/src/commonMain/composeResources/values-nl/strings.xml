@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  App strings, Dutch. Keep the same names as values/strings.xml.
+  To be checked by a native speaker in phase 7 (PLAN.md).
+-->
+<resources>
+    <string name="app_name">Reisje</string>
+
+    <!-- Actions -->
+    <string name="action_edit">Wijzig</string>
+    <string name="action_done">Klaar</string>
+    <string name="action_new_favourite">Nieuwe favoriet</string>
+    <string name="action_show_later_trains">Latere treinen tonen</string>
+    <string name="action_save_favourite">Favoriet opslaan</string>
+    <string name="action_save_changes">Wijzigingen opslaan</string>
+    <string name="action_edit_favourite">Favoriet wijzigen</string>
+    <string name="action_add_as_widget">Als widget toevoegen</string>
+    <string name="action_delete">Verwijderen</string>
+    <string name="action_delete_favourite">Favoriet verwijderen</string>
+    <string name="action_keep_it">Toch bewaren</string>
+    <string name="action_undo">Ongedaan maken</string>
+    <string name="action_retry">Opnieuw</string>
+
+    <!-- Icon buttons (screen reader labels) -->
+    <string name="cd_back">Terug</string>
+    <string name="cd_close">Sluiten</string>
+    <string name="cd_reverse">Andere richting</string>
+    <string name="cd_more">Meer</string>
+    <string name="cd_swap_stations">Stations omwisselen</string>
+
+    <!-- Sections and labels -->
+    <string name="section_also_saved">Ook bewaard</string>
+    <string name="section_later">Later</string>
+    <string name="label_from">Van</string>
+    <string name="label_to">Naar</string>
+    <string name="label_colour">Kleur</string>
+    <string name="tag_nearest">Dichtstbij</string>
+    <string name="station_search_placeholder">Zoek een station</string>
+    <string name="badge_estimated">Geschat</string>
+    <string name="badge_big_countdown">Grote aftelling</string>
+    <string name="toggle_also_save_way_back">Ook de terugweg bewaren</string>
+
+    <!-- Favourite colours -->
+    <string name="colour_blue">Blauw</string>
+    <string name="colour_orange">Oranje</string>
+    <string name="colour_green">Groen</string>
+    <string name="colour_ink">Zwart</string>
+
+    <!-- Countdown -->
+    <string name="countdown_now">Nu</string>
+    <plurals name="minutes_unit">
+        <item quantity="one">min</item>
+        <item quantity="other">min</item>
+    </plurals>
+    <string name="hours_unit">u</string>
+    <plurals name="minutes_short">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="hours_minutes_short">
+        <item quantity="one">%1$d u %2$d min</item>
+        <item quantity="other">%1$d u %2$d min</item>
+    </plurals>
+    <plurals name="ride_minutes">
+        <item quantity="one">%1$d min rit</item>
+        <item quantity="other">%1$d min rit</item>
+    </plurals>
+
+    <!-- States -->
+    <string name="offline_banner">Geen verbinding · tijden van %1$s</string>
+    <string name="undo_deleted">%1$s verwijderd</string>
+    <string name="dialog_delete_title">%1$s verwijderen?</string>
+    <string name="dialog_delete_body">%1$s verdwijnt uit je lijst, en widgets die hem tonen vragen om een andere route. Je kunt dit nog een paar seconden ongedaan maken.</string>
+
+    <!-- Day buttons -->
+    <string name="day_short_mon">M</string>
+    <string name="day_short_tue">D</string>
+    <string name="day_short_wed">W</string>
+    <string name="day_short_thu">D</string>
+    <string name="day_short_fri">V</string>
+    <string name="day_short_sat">Z</string>
+    <string name="day_short_sun">Z</string>
+    <string name="day_mon">maandag</string>
+    <string name="day_tue">dinsdag</string>
+    <string name="day_wed">woensdag</string>
+    <string name="day_thu">donderdag</string>
+    <string name="day_fri">vrijdag</string>
+    <string name="day_sat">zaterdag</string>
+    <string name="day_sun">zondag</string>
+
+    <!-- Screen reader sentences -->
+    <string name="a11y_route">%1$s naar %2$s</string>
+    <plurals name="a11y_ride">
+        <item quantity="one">rit van %1$d minuut</item>
+        <item quantity="other">rit van %1$d minuten</item>
+    </plurals>
+    <plurals name="a11y_leaves_in">
+        <item quantity="one">vertrekt over %1$d minuut</item>
+        <item quantity="other">vertrekt over %1$d minuten</item>
+    </plurals>
+    <string name="a11y_leaving_now">vertrekt nu</string>
+    <string name="a11y_loading">Laden</string>
+    <!-- Home and Route states -->
+    <string name="state_leaving">Vertrekt</string>
+    <string name="state_next_up">hierna</string>
+    <string name="state_may_have_changed">kan veranderd zijn</string>
+    <string name="state_no_more_trains">Vannacht geen treinen meer</string>
+    <string name="state_first_train_tomorrow">Eerste trein morgen · %1$s</string>
+    <string name="state_first_train_tomorrow_at">Eerste trein morgen %1$s</string>
+    <string name="state_no_trains_title">Nu geen directe treinen</string>
+    <string name="state_no_trains_body">NS heeft op dit moment geen directe treinen op deze route.</string>
+    <string name="state_offline_title">Geen verbinding</string>
+    <string name="state_offline_body">De tijden verschijnen zodra je weer online bent.</string>
+    <string name="state_server_title">Tijden niet beschikbaar</string>
+    <string name="state_server_body">NS reageert nu niet. Probeer het zo opnieuw.</string>
+    <string name="server_banner">Kan niet bijwerken · tijden van %1$s</string>
+    <string name="updated_at">Bijgewerkt %1$s</string>
+    <string name="on_top_range">Bovenaan %1$s–%2$s</string>
+    <string name="on_top_all_day">Vandaag bovenaan</string>
+    <string name="action_show_fewer_trains">Minder treinen tonen</string>
+    <string name="later_failed">Latere treinen laden lukte niet.</string>
+    <string name="later_none">Geen latere directe treinen gevonden.</string>
+    <string name="a11y_refresh">Vernieuwen</string>
+
+    <!-- Nieuwe favoriet en Favoriet wijzigen -->
+    <string name="title_new_favourite">Nieuwe favoriet</string>
+    <string name="title_edit_favourite">Favoriet wijzigen</string>
+    <string name="section_stations">Stations</string>
+    <string name="search_no_results">Geen stations gevonden</string>
+    <string name="search_failed">Kan de stations niet laden. Controleer je verbinding en probeer het opnieuw.</string>
+    <string name="label_name">Naam</string>
+    <string name="name_placeholder">Optioneel</string>
+    <string name="way_back_caption">Voegt ook %1$s → %2$s toe, in dezelfde kleur.</string>
+    <string name="way_back_caption_generic">Voegt ook de terugweg toe, in dezelfde kleur.</string>
+    <string name="check_checking">Zoeken naar directe treinen…</string>
+    <string name="check_no_direct">Geen directe treinen tussen deze stations.</string>
+    <string name="check_failed">Kan niet nagaan of er directe treinen zijn. Opslaan kan wel.</string>
+    <string name="check_same_station">Kies twee verschillende stations.</string>
+    <string name="check_already_saved">Deze route heb je al bewaard.</string>
+    <string name="section_big_countdown">Grote aftelling</string>
+    <string name="toggle_on_top">Op vaste tijden bovenaan</string>
+    <string name="on_top_pick_days">Kies minstens één dag.</string>
+    <string name="on_top_to">tot</string>
+    <string name="time_start">Begintijd</string>
+    <string name="time_end">Eindtijd</string>
+    <string name="label_hours">Uren</string>
+    <string name="label_minutes">Minuten</string>
+
+    <!-- Bewerken -->
+    <string name="title_edit_favourites">Favorieten wijzigen</string>
+    <string name="edit_mode_intro">Sleep om de volgorde te wijzigen. De bovenste krijgt de grote aftelling, tenzij een andere nu “bovenaan”-uren heeft.</string>
+    <string name="edit_mode_hint">Tik op een route om de stations, naam, kleur of “bovenaan”-uren te wijzigen.</string>
+    <string name="cd_delete_named">%1$s verwijderen</string>
+    <string name="a11y_move_up">Omhoog</string>
+    <string name="a11y_move_down">Omlaag</string>
+    <string name="a11y_increase">Later</string>
+    <string name="a11y_decrease">Eerder</string>
+    <string name="a11y_more_actions">Meer acties</string>
+
+    <!-- Home zonder favorieten -->
+    <string name="empty_home_title">Nog geen routes</string>
+    <string name="empty_home_body">Voeg de reis toe die je het vaakst maakt, zoals Zaandam → Amsterdam Centraal. De volgende trein staat dan groot in beeld.</string>
+    <string name="action_add_first_route">Voeg je eerste route toe</string>
+    <string name="empty_home_tips_title">Handig om te weten</string>
+    <string name="empty_home_tip_colours">Bewaar zoveel routes als je wilt. Elke route krijgt een eigen kleur.</string>
+    <string name="empty_home_tip_way_back">Zet de terugweg aan, dan wordt de terugreis ook bewaard.</string>
+    <string name="empty_home_tip_widget">Elke route kan als widget op je beginscherm staan.</string>
+
+    <!-- Eerste start: Welkom -->
+    <string name="welcome_title">Je volgende trein, in één oogopslag.</string>
+    <string name="welcome_body">Bewaar de reizen die je maakt. Reisje telt de minuten tot elke trein af, verder niets.</string>
+    <string name="action_get_started">Aan de slag</string>
+    <string name="welcome_attribution">Tijden komen uit de reisinformatie van NS.</string>
+    <string name="welcome_sample_name">Naar werk</string>
+
+    <!-- Eerste start: dichtstbijzijnde station -->
+    <string name="action_skip">Overslaan</string>
+    <string name="nearest_title">Beginnen bij het station waar je bent?</string>
+    <string name="nearest_body">Reisje gebruikt je locatie alleen om het dichtstbijzijnde station in te vullen als je een route toevoegt. Je locatie wordt niet bewaard of gedeeld.</string>
+    <string name="action_use_my_location">Gebruik mijn locatie</string>
+    <string name="action_pick_stations_myself">Ik kies zelf stations</string>
+    <string name="nearest_permission_next">Je telefoon vraagt hierna om toestemming.</string>
+    <string name="nearest_sample_label">%1$s · %2$d m</string>
+    <string name="a11y_step_of">Stap %1$d van %2$d</string>
+    <!-- Add a widget (05a–05d) -->
+    <string name="title_add_widget">Widget toevoegen</string>
+    <string name="widget_saved">%1$s is bewaard.</string>
+    <string name="widget_size_small">Klein</string>
+    <string name="widget_size_medium">Middel</string>
+    <string name="widget_size_lock_screen">Toegangsscherm</string>
+    <string name="widget_steps_ios_home_1">Houd je vinger op een lege plek op je beginscherm.</string>
+    <string name="widget_steps_ios_home_2">Tik op Wijzig en dan op Voeg widget toe.</string>
+    <string name="widget_steps_ios_home_3">Zoek naar Reisje, kies dit formaat en kies dan de route.</string>
+    <string name="widget_steps_ios_lock_1">Houd je vinger op je toegangsscherm.</string>
+    <string name="widget_steps_ios_lock_2">Tik op Pas aan en dan op het vak onder de klok.</string>
+    <string name="widget_steps_ios_lock_3">Kies Reisje en dan de route.</string>
+    <string name="widget_steps_android_pin_1">Tik hieronder op Zet op beginscherm.</string>
+    <string name="widget_steps_android_pin_2">Bevestig in het venster dat je telefoon toont.</string>
+    <string name="widget_steps_android_pin_3">Sleep de widget naar de plek die je wilt.</string>
+    <string name="widget_steps_android_manual_1">Houd je vinger op een lege plek op je beginscherm.</string>
+    <string name="widget_steps_android_manual_2">Tik op Widgets en zoek Reisje.</string>
+    <string name="widget_steps_android_manual_3">Sleep dit formaat naar je beginscherm en kies dan de route.</string>
+    <string name="action_add_to_home_screen">Zet op beginscherm</string>
+    <string name="widget_pin_failed">Dat lukte je telefoon niet vanuit de app. Voeg hem toe vanaf je beginscherm.</string>
+    <string name="widget_preview_sample">Voorbeeldtijden, tot de treinen van deze route geladen zijn.</string>
+    <string name="a11y_widget_preview">Voorbeeld van de widget. %1$s</string>
+
+    <!-- Widgets (09-widgets.png) -->
+    <string name="widget_then">dan %1$s</string>
+    <string name="widget_in">over %1$s</string>
+    <string name="widget_then_min">dan %1$s min</string>
+    <string name="widget_first_train">Eerste trein %1$s</string>
+    <string name="widget_no_times">Nog geen tijden</string>
+    <string name="widget_open_to_update">Open Reisje om de tijden bij te werken.</string>
+
+    <!-- Android-widgetinstellingen: kies de route van een widget -->
+    <string name="title_widget_route">Kies een route</string>
+    <string name="widget_route_intro">Welke route moet deze widget tonen?</string>
+    <string name="widget_route_empty">Voeg eerst een route toe in Reisje.</string>
+    <string name="action_open_reisje">Open Reisje</string>
+</resources>

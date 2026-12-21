@@ -1,0 +1,3 @@
+// TODO(phase 0): the deployed proxy URL once `wrangler deploy` has run.
+REISJE_PROXY_BASE_URL = https:/$()/reisje-proxy.example.workers.dev
+REISJE_APP_GROUP = group.com.dontsaybojio.reisje

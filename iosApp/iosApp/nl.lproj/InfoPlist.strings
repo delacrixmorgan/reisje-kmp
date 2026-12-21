@@ -1,0 +1,2 @@
+/* De locatievraag. Verschijnt na "Gebruik mijn locatie" op het scherm Dichtstbijzijnde station. */
+"NSLocationWhenInUseUsageDescription" = "Reisje gebruikt je locatie één keer, om het dichtstbijzijnde station in te vullen als je een route toevoegt. Je locatie wordt niet bewaard of gedeeld.";

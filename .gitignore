@@ -1,0 +1,35 @@
+# Secrets: never commit
+Reisje.paw
+local.properties
+*.keystore
+*.jks
+.env*
+.dev.vars*
+*.p8
+*.p12
+*.mobileprovision
+keystore.properties
+google-services.json
+
+# Gradle / Kotlin
+.gradle/
+build/
+.kotlin/
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+iosApp/build/
+
+# Node / Cloudflare
+node_modules/
+proxy/.wrangler/
+
+# macOS
+.DS_Store

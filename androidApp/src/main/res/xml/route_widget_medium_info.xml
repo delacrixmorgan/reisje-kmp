@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Medium (DESIGN.md §8): 4 × 2 cells; the same widget lays itself out wide.
+  The launcher opens the route picker (RouteWidgetConfigActivity) when the widget is placed, and again
+  from "Widget settings" (reconfigurable). Pinned from Add a widget, the app already knows the route.
+  Updates come from the app, WorkManager and minute ticks, so updatePeriodMillis is off.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.dontsaybojio.reisje.android.widget.RouteWidgetConfigActivity"
+    android:description="@string/widget_medium_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
+    android:previewLayout="@layout/widget_preview_medium"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />
