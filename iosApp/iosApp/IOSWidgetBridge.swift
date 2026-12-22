@@ -13,4 +13,7 @@ final class IOSWidgetBridge: NSObject, WidgetBridge {
     var canPinWidgets: Bool { false }
 
     func requestPinWidget(favouriteId: String, size: WidgetSize) -> Bool { false }
+
+    /// iOS can't do this for the user either. The new, empty snapshot makes them say "No routes yet".
+    func removeWidgets() {}
 }

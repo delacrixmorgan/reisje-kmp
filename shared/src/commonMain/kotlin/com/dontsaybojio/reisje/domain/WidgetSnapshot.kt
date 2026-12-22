@@ -19,6 +19,8 @@ data class WidgetSnapshot(
     val version: Int = VERSION,
     val writtenAtEpochSeconds: Long,
     val routes: List<Route>,
+    /** "nl" or "en" when picked in Settings; null follows the phone. */
+    val language: String? = null,
 ) {
     @Serializable
     data class Route(

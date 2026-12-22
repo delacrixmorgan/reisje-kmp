@@ -19,6 +19,13 @@ data class MappedTrip(val trip: TripDto, val departure: Departure?, val dropped:
  */
 fun TripsResponseDto.toDepartures(): List<Departure> = trips.mapNotNull { it.map().departure }
 
+/**
+ * How far this answer reaches: the last planned departure in it, dropped trips included. Until then
+ * NS has spoken, so a train known from before and missing here was cancelled or no longer runs.
+ */
+fun TripsResponseDto.coversUntil(): Instant? =
+    trips.mapNotNull { it.legs.firstOrNull()?.origin?.plannedDateTime?.let(::parseNsDateTime) }.maxOrNull()
+
 fun TripDto.map(): MappedTrip {
     if (transfers > 0 || legs.size != 1) return MappedTrip(this, null, DropReason.Transfer)
     val leg = legs.single()

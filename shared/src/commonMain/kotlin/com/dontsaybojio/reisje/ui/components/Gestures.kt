@@ -34,11 +34,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
@@ -47,16 +58,24 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import com.dontsaybojio.reisje.platform.Platform
+import com.dontsaybojio.reisje.platform.currentPlatform
+import com.dontsaybojio.reisje.resources.Res
+import com.dontsaybojio.reisje.resources.cd_close
 import com.dontsaybojio.reisje.ui.theme.LocalContentColor
 import com.dontsaybojio.reisje.ui.theme.ReisjeTheme
 import com.dontsaybojio.reisje.ui.theme.Shapes
 import com.dontsaybojio.reisje.ui.theme.Spacing
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A touch-and-hold on a favourite (DESIGN.md §10): [onLongPress] opens its menu. Screen readers get
@@ -87,6 +106,48 @@ fun Modifier.onPressDown(onDown: (Offset) -> Unit): Modifier = pointerInput(onDo
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         onDown(down.position)
     }
+}
+
+/** The same menu with a mouse: a right-click, or Ctrl and a click, which is how a Mac with one button does it. */
+fun Modifier.onSecondaryClick(onClick: (Offset) -> Unit): Modifier = pointerInput(onClick) {
+    awaitPointerEventScope {
+        while (true) {
+            // First, so that the row itself doesn't take a Ctrl-click as a tap.
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull() ?: continue
+            if (event.type != PointerEventType.Press || change.type != PointerType.Mouse) continue
+            if (event.buttons.isSecondaryPressed || event.keyboardModifiers.isCtrlPressed) {
+                change.consume()
+                onClick(change.position)
+            }
+        }
+    }
+}
+
+/** And with the keyboard: Shift+F10, as in other apps. Holding Enter works too, that's a touch-and-hold. */
+fun Modifier.onMenuKey(onOpen: () -> Unit): Modifier = onKeyEvent { event ->
+    val menuKey = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
+    if (menuKey && event.type == KeyEventType.KeyDown) onOpen()
+    menuKey
+}
+
+/**
+ * One of several choices, next to `selectable`. On the web that only becomes `aria-selected`, which screen
+ * readers ignore on a radio button: without this they call every one of them "not checked".
+ */
+fun Modifier.radioState(selected: Boolean): Modifier =
+    if (currentPlatform == Platform.Web) semantics { toggleableState = ToggleableState(selected) } else this
+
+/**
+ * Behind a menu or dialog: a tap closes it. Tab leaves it out, the keyboard has Escape. On the web screen readers
+ * see it as a button, so there it gets a name.
+ */
+@Composable
+internal fun Modifier.tapToClose(onClose: () -> Unit): Modifier {
+    val label = stringResource(Res.string.cd_close)
+    return focusProperties { canFocus = false }
+        .clickable(interactionSource = null, indication = null, onClick = onClose)
+        .then(if (currentPlatform == Platform.Web) Modifier.semantics { contentDescription = label } else Modifier)
 }
 
 /**

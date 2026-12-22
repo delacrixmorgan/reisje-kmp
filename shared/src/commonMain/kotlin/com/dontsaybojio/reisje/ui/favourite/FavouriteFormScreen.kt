@@ -5,11 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -23,18 +20,38 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
 import com.dontsaybojio.reisje.domain.StationEnd
-import com.dontsaybojio.reisje.presentation.FavouriteFormUi
+import com.dontsaybojio.reisje.ui.components.TwoPane
+import com.dontsaybojio.reisje.ui.components.pageWidth
+import com.dontsaybojio.reisje.ui.components.paneInsets
+import com.dontsaybojio.reisje.ui.components.paneMargin
+import com.dontsaybojio.reisje.ui.components.screenKeys
+import com.dontsaybojio.reisje.ui.theme.MinSize
+import com.dontsaybojio.reisje.ui.theme.windowLayout
+import com.dontsaybojio.reisje.presentation.FavouriteFormUiState
 import com.dontsaybojio.reisje.presentation.FavouriteFormViewModel
 import com.dontsaybojio.reisje.presentation.RouteIssue
 import com.dontsaybojio.reisje.presentation.RouteStatus
@@ -92,87 +109,164 @@ private enum class TimeEnd { Start, End }
 
 /**
  * New favourite (`04-new-favourite.png`) and Edit favourite (`11-edit-favourite.png`).
- * [onDone] after saving; [onDeleted] after Edit favourite's delete (the caller shows Undo).
+ * [onDone] after saving, with the saved favourite's id; [onDeleted] after Edit favourite's delete (the caller shows Undo).
  */
 @Composable
 fun FavouriteFormScreen(
     vm: FavouriteFormViewModel,
     onClose: () -> Unit,
-    onDone: () -> Unit,
+    onDone: (String) -> Unit,
     onDeleted: () -> Unit,
 ) {
-    val ui by vm.ui.collectAsStateWithLifecycle()
-    val done by vm.done.collectAsStateWithLifecycle()
-    LaunchedEffect(done) { if (done) onDone() }
+    val ui by vm.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(ui.savedFavouriteId) { ui.savedFavouriteId?.let(onDone) }
     LaunchedEffect(Unit) { if (vm.missing) onClose() }
 
     val form = ui.form
     val color = form.color.ui
     val keyboard = LocalSoftwareKeyboardController.current
 
-    // A fresh field for each search, so nothing typed into the next one is cleared.
-    val searchState = remember(ui.search.end) { TextFieldState() }
+    // A fresh field for each search, so nothing typed into the next one is cleared. Saved, so a rotation keeps it.
+    val searchState = rememberSaveable(ui.search.end, saver = TextFieldState.Saver) { TextFieldState() }
     LaunchedEffect(ui.search.end) { if (ui.search.end == null) keyboard?.hide() }
     LaunchedEffect(searchState) { snapshotFlow { searchState.text.toString() }.collect(vm::setQuery) }
 
     val nameState = rememberTextFieldState(form.name)
     LaunchedEffect(nameState) { snapshotFlow { nameState.text.toString() }.collect(vm::setName) }
 
-    var confirmDelete by remember { mutableStateOf(false) }
-    var editingTime by remember { mutableStateOf<TimeEnd?>(null) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var editingTime by rememberSaveable { mutableStateOf<TimeEnd?>(null) }
 
-    Box(Modifier.fillMaxSize().background(ReisjeTheme.colors.background)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                .imePadding(),
-        ) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                PageTitleBar(
-                    title = stringResource(if (vm.isNew) Res.string.title_new_favourite else Res.string.title_edit_favourite),
-                    navigationIcon = if (vm.isNew) ReisjeIcon.Close else ReisjeIcon.ArrowLeft,
-                    navigationLabel = stringResource(if (vm.isNew) Res.string.cd_close else Res.string.cd_back),
-                    onNavigate = onClose,
-                )
-                Spacer(Modifier.size(Spacing.s16))
-                Column(Modifier.padding(horizontal = Spacing.screen)) {
-                    StationRouteField(
-                        from = form.from?.name,
-                        to = form.to?.name,
-                        color = color,
-                        onSwap = vm::swap,
-                        onStationClick = vm::startSearch,
-                        fromIsNearest = form.fromIsNearest,
-                        searching = ui.search.end,
-                        searchState = searchState,
-                        onSearchDone = { vm.chooseFirst(searchState.text.toString()) },
-                    )
-                    StatusLine(ui.status)
-                    if (ui.search.end != null) StationResults(ui, onChoose = { vm.choose(ui.search.results[it].station) })
-
-                    Spacer(Modifier.size(Spacing.s20))
-                    val stopSearchOnFocus = Modifier.onFocusChanged { if (it.hasFocus) vm.stopSearch() }
-                    if (vm.isNew) {
-                        NewFavouriteFields(ui, color, nameState, stopSearchOnFocus, vm)
-                    } else {
-                        EditFavouriteFields(ui, color, nameState, stopSearchOnFocus, vm, onEditTime = { editingTime = it })
-                        Spacer(Modifier.size(Spacing.s24))
-                        DestructiveTextButton(
-                            stringResource(Res.string.action_delete_favourite),
-                            onClick = { confirmDelete = true },
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        )
-                    }
-                    Spacer(Modifier.size(Spacing.s16))
+    // The parts of the page; the window's size decides how they are arranged.
+    val searchFocus = remember { FocusRequester() }
+    val resultsFocus = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current
+    val titleBar: @Composable () -> Unit = {
+        PageTitleBar(
+            title = stringResource(if (vm.isNew) Res.string.title_new_favourite else Res.string.title_edit_favourite),
+            navigationIcon = if (vm.isNew) ReisjeIcon.Close else ReisjeIcon.ArrowLeft,
+            navigationLabel = stringResource(if (vm.isNew) Res.string.cd_close else Res.string.cd_back),
+            onNavigate = onClose,
+        )
+    }
+    val route: @Composable () -> Unit = {
+        StationRouteField(
+            from = form.from?.name,
+            to = form.to?.name,
+            color = color,
+            onSwap = vm::swap,
+            onStationClick = vm::startSearch,
+            fromIsNearest = form.fromIsNearest,
+            searching = ui.search.end,
+            searchState = searchState,
+            onSearchDone = { vm.chooseFirst(searchState.text.toString()) },
+            onSearchDown = {
+                if (ui.search.results.isNotEmpty()) {
+                    inputMode.requestInputMode(InputMode.Keyboard)
+                    resultsFocus.requestFocus()
                 }
-            }
-            PillButton(
-                stringResource(if (vm.isNew) Res.string.action_save_favourite else Res.string.action_save_changes),
-                onClick = vm::save,
-                enabled = ui.canSave,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(top = Spacing.s8, bottom = Spacing.s16),
+            },
+            searchFocus = searchFocus,
+        )
+        StatusLine(ui.status)
+    }
+    val fields: @Composable ColumnScope.() -> Unit = {
+        val stopSearchOnFocus = Modifier.onFocusChanged { if (it.hasFocus) vm.stopSearch() }
+        if (vm.isNew) {
+            NewFavouriteFields(ui, color, nameState, stopSearchOnFocus, vm)
+        } else {
+            EditFavouriteFields(ui, color, nameState, stopSearchOnFocus, vm, onEditTime = { editingTime = it })
+            Spacer(Modifier.size(Spacing.s24))
+            DestructiveTextButton(
+                stringResource(Res.string.action_delete_favourite),
+                onClick = { confirmDelete = true },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
             )
+        }
+    }
+    val results: @Composable (Boolean) -> Unit = { spaceAbove ->
+        if (ui.search.end != null) {
+            StationResults(ui, onChoose = { vm.choose(ui.search.results[it].station) }, resultsFocus, onUp = { searchFocus.requestFocus() }, spaceAbove)
+        }
+    }
+    val saveButton: @Composable () -> Unit = {
+        PillButton(
+            stringResource(if (vm.isNew) Res.string.action_save_favourite else Res.string.action_save_changes),
+            onClick = vm::save,
+            enabled = ui.canSave,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(top = Spacing.s8, bottom = Spacing.s16),
+        )
+    }
+    val layout = ReisjeTheme.windowLayout
+    // Save stays pinned, except above a landscape keyboard: there it scrolls, or it would cover the fields.
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val keyboardOpen by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    val saveInline = layout.short && keyboardOpen
+    val pageScroll = rememberScrollState()
+    val fieldsScroll = rememberScrollState()
+
+    // Escape ends a search first, and leaves the screen after that.
+    val escape = Modifier.onKeyEvent { event ->
+        if (event.key != Key.Escape || ui.search.end == null) return@onKeyEvent false
+        if (event.type == KeyEventType.KeyDown) vm.stopSearch()
+        true
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(ReisjeTheme.colors.background)
+            .then(escape)
+            .screenKeys(if (layout.twoPane) fieldsScroll else pageScroll),
+    ) {
+        if (layout.twoPane) {
+            // The route stays in view on the left; its search results and the rest of the form are on the right,
+            // clear of a landscape keyboard for as long as possible.
+            TwoPane(
+                Modifier.fillMaxSize(),
+                start = {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(paneInsets).verticalScroll(pageScroll).paneMargin()) {
+                        titleBar()
+                        Spacer(Modifier.size(Spacing.s16))
+                        Column(Modifier.padding(horizontal = Spacing.screen).padding(bottom = Spacing.s16)) { route() }
+                    }
+                },
+                end = {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(paneInsets)) {
+                        Column(Modifier.weight(1f).verticalScroll(fieldsScroll).paneMargin()) {
+                            Column(Modifier.padding(horizontal = Spacing.screen)) {
+                                results(false)
+                                // Level with the route field, unless the results took the top.
+                                if (ui.search.end == null || ui.search.results.isEmpty()) {
+                                    if (!layout.short) Spacer(Modifier.size(MinSize.touch + Spacing.s16))
+                                } else {
+                                    Spacer(Modifier.size(Spacing.s20))
+                                }
+                                fields()
+                                Spacer(Modifier.size(Spacing.s16))
+                            }
+                            if (saveInline) saveButton()
+                        }
+                        if (!saveInline) Box(Modifier.paneMargin()) { saveButton() }
+                    }
+                },
+            )
+        } else {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).pageWidth()) {
+                Column(Modifier.weight(1f).verticalScroll(pageScroll)) {
+                    titleBar()
+                    Spacer(Modifier.size(Spacing.s16))
+                    Column(Modifier.padding(horizontal = Spacing.screen)) {
+                        route()
+                        results(true)
+                        Spacer(Modifier.size(Spacing.s20))
+                        fields()
+                        Spacer(Modifier.size(Spacing.s16))
+                    }
+                    if (saveInline) saveButton()
+                }
+                if (!saveInline) saveButton()
+            }
         }
 
         if (!vm.isNew) {
@@ -224,7 +318,13 @@ private fun StatusLine(status: RouteStatus) {
 }
 
 @Composable
-private fun StationResults(ui: FavouriteFormUi, onChoose: (Int) -> Unit) {
+private fun StationResults(
+    ui: FavouriteFormUiState,
+    onChoose: (Int) -> Unit,
+    focus: FocusRequester,
+    onUp: () -> Unit,
+    spaceAbove: Boolean,
+) {
     val search = ui.search
     val message = when {
         search.failed -> stringResource(Res.string.search_failed)
@@ -232,19 +332,19 @@ private fun StationResults(ui: FavouriteFormUi, onChoose: (Int) -> Unit) {
         else -> null
     }
     if (search.results.isEmpty() && message == null) return
-    Spacer(Modifier.size(Spacing.s20))
+    if (spaceAbove) Spacer(Modifier.size(Spacing.s20))
     FormLabel(stringResource(Res.string.section_stations))
     Spacer(Modifier.size(Spacing.s8))
     if (message != null) {
         Text(message, ReisjeTheme.type.body, color = ReisjeTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = Spacing.s4))
     } else {
-        StationResultsList(search.results.map { it.station.name to it.selected }, onChoose)
+        StationResultsList(search.results.map { it.station.name to it.selected }, onChoose, focus = focus, onUp = onUp)
     }
 }
 
 @Composable
 private fun NewFavouriteFields(
-    ui: FavouriteFormUi,
+    ui: FavouriteFormUiState,
     color: FavouriteColor,
     nameState: TextFieldState,
     nameModifier: Modifier,
@@ -276,7 +376,7 @@ private fun NewFavouriteFields(
 
 @Composable
 private fun EditFavouriteFields(
-    ui: FavouriteFormUi,
+    ui: FavouriteFormUiState,
     color: FavouriteColor,
     nameState: TextFieldState,
     nameModifier: Modifier,
@@ -327,7 +427,7 @@ private fun EditFavouriteFields(
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.TimeDialog(
     end: TimeEnd?,
-    ui: FavouriteFormUi,
+    ui: FavouriteFormUiState,
     onChange: (TimeEnd, kotlinx.datetime.LocalTime) -> Unit,
     onDismiss: () -> Unit,
 ) {

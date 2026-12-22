@@ -19,11 +19,13 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
 /** PLAN.md phase 3 "Done when": open the app at 08:12 and see the right next train for Zaandam → Amsterdam Centraal. */
@@ -53,7 +55,7 @@ class HomeViewModelTest {
         val departures = DepartureRepository(api, InMemoryFileStore(), clock, backgroundScope, { "en" })
         val vm = HomeViewModel(favourites, departures, UndoDelete(favourites), clock)
         val seen = mutableListOf<HomeContent>()
-        backgroundScope.launch { vm.content.collect { seen += it } }
+        backgroundScope.launch { vm.uiState.collect { seen += it.content } }
         runCurrent()
 
         val top = seen.last().top!!
@@ -70,6 +72,37 @@ class HomeViewModelTest {
         val leaving = assertIs<CardState.Trains>(seen.last().top!!.state)
         assertEquals(0, leaving.first.minutesLeft) // 08:18: "Now"
         assertEquals(4, leaving.next.first().minutesLeft) // 08:23 next up
+    }
+
+    @Test
+    fun theMainCardKeepsCountingOfflineAfterItsFirstPageHasLeft() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val clock = VirtualClock(ams("2026-12-21T08:12"), testScheduler)
+        val api = FakeNsApi().apply {
+            tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19"), trip("2026-12-21T08:29")))
+            laterResult = Result.success(tripsOf(trip("2026-12-21T08:44"), trip("2026-12-21T08:59")))
+        }
+        val favourites = InMemoryFavouritesRepository()
+        val departures = DepartureRepository(api, InMemoryFileStore(), clock, backgroundScope, { "en" })
+        val vm = HomeViewModel(favourites, departures, UndoDelete(favourites), clock)
+        val screen = backgroundScope.launch { vm.uiState.collect {} }
+        runCurrent()
+        assertEquals(listOf("ZD" to "ASD"), api.tripsCalls.filter { it.dateTime != null }.map { it.from to it.to }, "only the main card's route")
+
+        api.tripsResults.clear()
+        api.tripsResults += Result.failure(IOException("offline"))
+        api.laterResult = api.tripsResults.single()
+        advanceTimeBy(28.minutes) // 08:40
+        runCurrent()
+        val top = assertIs<CardState.Trains>(vm.uiState.value.content.top!!.state)
+        assertEquals(ams("2026-12-21T08:44"), top.first.departure.departure)
+        assertTrue(top.estimated)
+        assertIs<CardState.Failed>(vm.uiState.value.content.others.first().state)
+
+        val calls = api.tripsCalls.size
+        screen.cancel()
+        advanceTimeBy(30.minutes)
+        assertEquals(calls, api.tripsCalls.size, "nothing is fetched once Home is gone")
     }
 
     @Test

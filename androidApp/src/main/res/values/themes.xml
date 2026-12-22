@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Reisje" parent="@android:style/Theme.Material.Light.NoActionBar" />
+
+    <!-- The still first frame of the animated splash (shared ui/splash/Splash.kt): same yellow, same arrow, same place. -->
+    <style name="Theme.Reisje.Launch">
+        <item name="android:windowBackground">@drawable/launch_screen</item>
+        <item name="android:statusBarColor">@color/ic_launcher_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

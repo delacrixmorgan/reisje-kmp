@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -45,6 +43,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dontsaybojio.reisje.domain.Amsterdam
+import com.dontsaybojio.reisje.ui.components.TwoPane
+import com.dontsaybojio.reisje.ui.components.pageWidth
+import com.dontsaybojio.reisje.ui.components.panePadding
+import com.dontsaybojio.reisje.ui.theme.Shapes
+import com.dontsaybojio.reisje.ui.theme.windowLayout
 import com.dontsaybojio.reisje.domain.WidgetContent
 import com.dontsaybojio.reisje.platform.WidgetSize
 import com.dontsaybojio.reisje.presentation.AddWidgetViewModel
@@ -115,8 +118,9 @@ fun AddWidgetScreen(
     onPin: (WidgetSize) -> Boolean,
     onClose: () -> Unit,
 ) {
-    val favourite by vm.favourite.collectAsStateWithLifecycle()
-    val preview by vm.preview.collectAsStateWithLifecycle()
+    val uiState by vm.uiState.collectAsStateWithLifecycle()
+    val favourite = uiState.favourite
+    val preview = uiState.preview
     LaunchedEffect(favourite) { if (favourite == null) onClose() }
     val f = favourite ?: return
 
@@ -125,75 +129,71 @@ fun AddWidgetScreen(
     var pinFailed by rememberSaveable { mutableStateOf(false) }
     val colors = ReisjeTheme.colors
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(colors.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
-    ) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            PageTitleBar(
-                title = stringResource(Res.string.title_add_widget),
-                navigationIcon = ReisjeIcon.Close,
-                navigationLabel = stringResource(Res.string.cd_close),
-                onNavigate = onClose,
-            )
-            Spacer(Modifier.size(Spacing.s12))
-            Column(Modifier.padding(horizontal = Spacing.screen)) {
-                if (justSaved) {
-                    SavedCard(stringResource(Res.string.widget_saved, routeText(f.from.name, f.to.name)))
-                    Spacer(Modifier.size(Spacing.s16))
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s10), verticalArrangement = Arrangement.spacedBy(Spacing.s10)) {
-                    sizes.forEach { s -> ChoiceChip(stringResource(s.label), selected = s == size, onClick = { size = s; pinFailed = false }) }
-                }
-            }
-            Spacer(Modifier.size(Spacing.s16))
+    val layout = ReisjeTheme.windowLayout
 
-            // The preview band: yellow, light in both themes, so the widget reads as an object on it.
-            val route = WidgetRouteUi(f.from.compactName, f.to.compactName, f.color.ui)
-            val sentence = previewSentence(f.name, f.from.compactName, f.to.compactName, preview.content)
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .background(colors.action.copy(alpha = if (colors.isDark) 0.22f else 0.4f))
-                    .padding(vertical = Spacing.s24, horizontal = Spacing.s12)
-                    .clearAndSetSemantics { contentDescription = sentence },
-                contentAlignment = Alignment.Center,
-            ) {
-                ScaleToFit {
-                    when (size) {
-                        WidgetSize.Small -> SmallWidget(route, preview.content)
-                        WidgetSize.Medium -> MediumWidget(route, preview.content)
-                        WidgetSize.LockScreen -> LockScreenWidgets(route, preview.content, preview.now, Modifier.width(360.dp))
-                    }
-                }
-            }
-            if (preview.sample) {
-                Text(
-                    stringResource(Res.string.widget_preview_sample),
-                    ReisjeTheme.type.caption,
-                    color = colors.textSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.s8, start = Spacing.screen, end = Spacing.screen),
-                )
-            }
-            Spacer(Modifier.size(Spacing.s20))
-            Steps(
-                stepsFor(host, size),
-                Modifier.padding(horizontal = Spacing.screen),
-            )
-            if (pinFailed) {
-                Spacer(Modifier.size(Spacing.s16))
-                Text(
-                    stringResource(Res.string.widget_pin_failed),
-                    ReisjeTheme.type.bodySmall,
-                    color = colors.destructiveText,
-                    modifier = Modifier.padding(horizontal = Spacing.screen),
-                )
-            }
+    // The parts of the page; the window's size decides how they are arranged.
+    val titleBar: @Composable () -> Unit = {
+        PageTitleBar(
+            title = stringResource(Res.string.title_add_widget),
+            navigationIcon = ReisjeIcon.Close,
+            navigationLabel = stringResource(Res.string.cd_close),
+            onNavigate = onClose,
+        )
+    }
+    val saved: @Composable () -> Unit = {
+        if (justSaved) {
+            SavedCard(stringResource(Res.string.widget_saved, routeText(f.from.name, f.to.name)))
             Spacer(Modifier.size(Spacing.s16))
         }
+    }
+    val sizeChips: @Composable () -> Unit = {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s10), verticalArrangement = Arrangement.spacedBy(Spacing.s10)) {
+            sizes.forEach { s -> ChoiceChip(stringResource(s.label), selected = s == size, onClick = { size = s; pinFailed = false }) }
+        }
+    }
+    // The preview band: yellow, light in both themes, so the widget reads as an object on it.
+    val previewBand: @Composable (Modifier) -> Unit = { modifier ->
+        val route = WidgetRouteUi(f.from.compactName, f.to.compactName, f.color.ui)
+        val sentence = previewSentence(f.name, f.from.compactName, f.to.compactName, preview.content)
+        Box(
+            modifier
+                .fillMaxWidth()
+                .background(colors.action.copy(alpha = if (colors.isDark) 0.22f else 0.4f))
+                .padding(vertical = if (layout.short) Spacing.s16 else Spacing.s24, horizontal = Spacing.s12)
+                .clearAndSetSemantics { contentDescription = sentence },
+            contentAlignment = Alignment.Center,
+        ) {
+            ScaleToFit {
+                when (size) {
+                    WidgetSize.Small -> SmallWidget(route, preview.content)
+                    WidgetSize.Medium -> MediumWidget(route, preview.content)
+                    WidgetSize.LockScreen -> LockScreenWidgets(route, preview.content, preview.now, Modifier.width(360.dp))
+                }
+            }
+        }
+        if (preview.sample) {
+            Text(
+                stringResource(Res.string.widget_preview_sample),
+                ReisjeTheme.type.caption,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.s8, start = Spacing.screen, end = Spacing.screen),
+            )
+        }
+    }
+    val steps: @Composable () -> Unit = {
+        Steps(stepsFor(host, size), Modifier.padding(horizontal = Spacing.screen))
+        if (pinFailed) {
+            Spacer(Modifier.size(Spacing.s16))
+            Text(
+                stringResource(Res.string.widget_pin_failed),
+                ReisjeTheme.type.bodySmall,
+                color = colors.destructiveText,
+                modifier = Modifier.padding(horizontal = Spacing.screen),
+            )
+        }
+    }
+    val button: @Composable () -> Unit = {
         val buttonModifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(top = Spacing.s8, bottom = Spacing.s16)
         if (host == WidgetHost.AndroidPin && !pinFailed) {
             PillButton(
@@ -203,6 +203,57 @@ fun AddWidgetScreen(
             )
         } else {
             PillButton(stringResource(Res.string.action_done), onClick = onClose, modifier = buttonModifier)
+        }
+    }
+    val pageScroll = rememberScrollState()
+    val stepsScroll = rememberScrollState()
+
+    Box(Modifier.fillMaxSize().background(colors.background)) {
+        if (layout.twoPane) {
+            // The preview on the left, what to do with it on the right.
+            TwoPane(
+                Modifier.fillMaxSize(),
+                start = {
+                    Column(Modifier.fillMaxSize().verticalScroll(pageScroll).panePadding()) {
+                        titleBar()
+                        Spacer(Modifier.size(Spacing.s12))
+                        Column(Modifier.padding(horizontal = Spacing.screen).padding(bottom = Spacing.s16)) {
+                            sizeChips()
+                            Spacer(Modifier.size(Spacing.s16))
+                            previewBand(Modifier.clip(Shapes.mainCard))
+                        }
+                    }
+                },
+                end = {
+                    Column(Modifier.fillMaxSize().panePadding()) {
+                        Column(Modifier.weight(1f).verticalScroll(stepsScroll)) {
+                            // Level with the size chips.
+                            Spacer(Modifier.size(MinSize.touch + Spacing.s12))
+                            Column(Modifier.padding(horizontal = Spacing.screen)) { saved() }
+                            steps()
+                            Spacer(Modifier.size(Spacing.s16))
+                        }
+                        button()
+                    }
+                },
+            )
+        } else {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).pageWidth()) {
+                Column(Modifier.weight(1f).verticalScroll(pageScroll)) {
+                    titleBar()
+                    Spacer(Modifier.size(Spacing.s12))
+                    Column(Modifier.padding(horizontal = Spacing.screen)) {
+                        saved()
+                        sizeChips()
+                    }
+                    Spacer(Modifier.size(Spacing.s16))
+                    previewBand(Modifier)
+                    Spacer(Modifier.size(Spacing.s20))
+                    steps()
+                    Spacer(Modifier.size(Spacing.s16))
+                }
+                button()
+            }
         }
     }
 }

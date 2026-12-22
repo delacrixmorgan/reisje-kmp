@@ -49,15 +49,16 @@ class ProxyNsApi(baseUrl: String, engine: HttpClientEngine? = null) : NsApi {
     }
     private val client = if (engine != null) HttpClient(engine, config) else HttpClient(config)
 
-    override suspend fun trips(fromStation: String, toStation: String, lang: String, dateTime: Instant?): TripsResponseDto =
+    override suspend fun trips(fromStation: String, toStation: String, lang: String, dateTime: Instant?): TripsResponseDto = browserErrorsAsIo {
         client.get("v3/trips") {
             parameter("fromStation", fromStation)
             parameter("toStation", toStation)
             parameter("lang", lang)
             if (dateTime != null) parameter("dateTime", formatNsQueryDateTime(dateTime))
         }.body()
+    }
 
-    override suspend fun stations(): StationsResponseDto = client.get("v2/stations").body()
+    override suspend fun stations(): StationsResponseDto = browserErrorsAsIo { client.get("v2/stations").body() }
 
     companion object {
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }

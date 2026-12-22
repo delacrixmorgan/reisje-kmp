@@ -56,6 +56,8 @@ struct RouteEntry: TimelineEntry {
     let date: Date
     let state: WidgetState
     let content: WidgetContent
+    /// The app's language (Settings), which can differ from the phone's.
+    var locale: Locale = .current
 }
 
 /// One entry for every moment a shown minute changes (phase 0 decision): entries inside one timeline
@@ -68,36 +70,39 @@ struct RouteProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: SelectRouteIntent, in context: Context) async -> RouteEntry {
         if context.isPreview, SharedFiles.loadSnapshot()?.routes.isEmpty != false { return Self.sampleEntry(at: .now) }
         let now = Date.now
-        let (state, route) = await load(configuration, now: now, fetch: !context.isPreview)
-        return RouteEntry(date: now, state: state, content: route.map { WidgetCountdown.content($0.departures, at: now) } ?? .noTimes)
+        let (state, route, locale) = await load(configuration, now: now, fetch: !context.isPreview)
+        let content = route.map { WidgetCountdown.content($0.departures, at: now) } ?? .noTimes
+        return RouteEntry(date: now, state: state, content: content, locale: locale)
     }
 
     func timeline(for configuration: SelectRouteIntent, in context: Context) async -> Timeline<RouteEntry> {
         let now = Date.now
-        let (state, route) = await load(configuration, now: now, fetch: true)
+        let (state, route, locale) = await load(configuration, now: now, fetch: true)
         guard let route else {
-            return Timeline(entries: [RouteEntry(date: now, state: state, content: .noTimes)], policy: .after(now.addingTimeInterval(WidgetData.reloadEvery)))
+            return Timeline(entries: [RouteEntry(date: now, state: state, content: .noTimes, locale: locale)], policy: .after(now.addingTimeInterval(WidgetData.reloadEvery)))
         }
         let entries = WidgetCountdown.entryDates(route.departures, from: now).map { date in
-            RouteEntry(date: date, state: .showing(route), content: WidgetCountdown.content(route.departures, at: date))
+            RouteEntry(date: date, state: .showing(route), content: WidgetCountdown.content(route.departures, at: date), locale: locale)
         }
         return Timeline(entries: entries, policy: .after(WidgetData.nextReload(route, now: now)))
     }
 
     /// The configured route with the best trains known, fetched first when they're old or run out soon.
-    private func load(_ configuration: SelectRouteIntent, now: Date, fetch: Bool) async -> (WidgetState, WidgetSnapshot.Route?) {
-        let state = WidgetData.resolve(SharedFiles.loadSnapshot(), favouriteId: configuration.route?.id)
-        guard case .showing(let snapshotRoute) = state else { return (state, nil) }
+    private func load(_ configuration: SelectRouteIntent, now: Date, fetch: Bool) async -> (WidgetState, WidgetSnapshot.Route?, Locale) {
+        let snapshot = SharedFiles.loadSnapshot()
+        let locale = snapshot?.locale ?? .current
+        let state = WidgetData.resolve(snapshot, favouriteId: configuration.route?.id)
+        guard case .showing(let snapshotRoute) = state else { return (state, nil, locale) }
         var cache = SharedFiles.loadFetchCache()
-        var route = WidgetData.best(snapshotRoute, cache: cache)
+        var route = WidgetData.best(snapshotRoute, cache: cache, now: now)
         let ownFetch = cache.routes[route.routeKey].map { Date(timeIntervalSince1970: TimeInterval($0.fetchedAtEpochSeconds)) }
-        if fetch, WidgetData.needsFetch(route, ownFetch: ownFetch, now: now), let fetcher = TripFetcher.fromBundle(),
+        if fetch, WidgetData.needsFetch(route, ownFetch: ownFetch, now: now), let fetcher = TripFetcher.fromBundle(locale: locale),
            let trains = try? await fetcher.trips(from: route.fromCode, to: route.toCode) {
             cache.routes[route.routeKey] = .init(fetchedAtEpochSeconds: Int64(now.timeIntervalSince1970), departures: trains)
             SharedFiles.saveFetchCache(cache)
-            route = WidgetData.best(snapshotRoute, cache: cache)
+            route = WidgetData.best(snapshotRoute, cache: cache, now: now)
         }
-        return (.showing(route), route)
+        return (.showing(route), route, locale)
     }
 
     static let sampleRoute: WidgetSnapshot.Route = {

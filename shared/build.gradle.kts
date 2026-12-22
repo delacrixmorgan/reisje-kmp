@@ -22,9 +22,27 @@ kotlin {
         }
     }
 
+    wasmJs {
+        browser()
+        // Only for the tests: without it, Skiko (Compose's drawing engine) isn't loaded. The site is webApp's.
+        binaries.executable()
+    }
+
+    applyDefaultHierarchyTemplate()
+
     sourceSets {
+        // Android and iOS: what they share and browsers don't have, which is files.
+        val mobileMain = create("mobileMain") { dependsOn(commonMain.get()) }
+        val mobileTest = create("mobileTest") { dependsOn(commonTest.get()) }
+        androidMain.get().dependsOn(mobileMain)
+        iosMain.get().dependsOn(mobileMain)
+        getByName("androidHostTest").dependsOn(mobileTest)
+        iosTest.get().dependsOn(mobileTest)
+
         commonMain.dependencies {
             implementation(libs.compose.runtime)
+            // SharedTransitionLayout: Home's cards grow into Route's header.
+            implementation(libs.compose.animation)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
@@ -59,6 +77,12 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+        }
+        wasmJsMain.dependencies {
+            implementation(libs.ktor.client.js)
+            implementation(libs.kotlinx.browser)
+            // Browsers give kotlinx-datetime no time zones of their own.
+            implementation(npm("@js-joda/timezone", libs.versions.jsJodaTimezone.get()))
         }
     }
 }

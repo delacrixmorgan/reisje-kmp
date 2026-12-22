@@ -7,6 +7,8 @@ export interface Route {
   nsPath: string;
   params: Record<string, RegExp>;
   required: string[];
+  /** Accepted, because the app sends them, but not passed on: they would only split the cache. */
+  ignored?: string[];
   edgeTtlSeconds: number;
 }
 
@@ -23,6 +25,8 @@ export const ROUTES: Record<string, Route> = {
       lang: /^(nl|en)$/,
     },
     required: ["fromStation", "toStation"],
+    // Only texts differ by language, and the app shows none of NS's. Drop this if it ever does.
+    ignored: ["lang"],
     edgeTtlSeconds: 30,
   },
   "/v2/stations": {
@@ -48,6 +52,7 @@ export function checkRequest(method: string, url: URL): Checked {
     const rule = route.params[name];
     if (!rule) return { ok: false, status: 400, message: `Parameter not allowed: ${name}` };
     if (!rule.test(value)) return { ok: false, status: 400, message: `Invalid ${name}` };
+    if (route.ignored?.includes(name)) continue;
     search.set(name, name.endsWith("Station") ? value.toUpperCase() : value);
   }
   for (const name of route.required) {

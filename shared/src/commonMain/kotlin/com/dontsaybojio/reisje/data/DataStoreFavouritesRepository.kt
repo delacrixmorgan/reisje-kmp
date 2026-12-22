@@ -5,16 +5,17 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.core.okio.OkioSerializer
-import androidx.datastore.core.okio.OkioStorage
 import com.dontsaybojio.reisje.domain.Favourite
 import com.dontsaybojio.reisje.domain.FavouriteColorId
 import com.dontsaybojio.reisje.domain.OnTopRule
 import com.dontsaybojio.reisje.domain.StationRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,20 +25,21 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import okio.BufferedSink
 import okio.BufferedSource
-import okio.FileSystem
-import okio.Path.Companion.toPath
 
 /**
  * Favourites stored with DataStore in `favourites.json`, in the shared data folder (the App Group
  * container on iOS), so the widgets in phase 6 can read the same list.
  *
  * The file is plain JSON ([StoredFavourites]), not a protobuf, so Swift can decode it too.
- * Every change updates [favourites] at once; a single writer then stores the newest list.
- * Writes that pile up are merged: only the latest list is written.
+ * Every change updates [favourites] at once; a single writer then makes the same change to the stored
+ * list. Writes that pile up are merged into one. The list itself isn't written over the stored one: on
+ * the web, another tab may have changed that.
  */
 class DataStoreFavouritesRepository(
     private val store: DataStore<StoredFavourites>,
     private val scope: CoroutineScope,
+    /** Something else may have changed [store]: it's read again ([platformStorageChanges]). */
+    private val outsideChanges: Flow<Unit> = emptyFlow(),
 ) : FavouritesRepository {
 
     private val state = MutableStateFlow<List<Favourite>>(emptyList())
@@ -46,6 +48,12 @@ class DataStoreFavouritesRepository(
     private val loaded = MutableStateFlow(false)
     override val ready: StateFlow<Boolean> = loaded.asStateFlow()
 
+    /**
+     * Changes that aren't stored yet, oldest first. The writer and [change] can both apply one to
+     * [state], so making the same change twice must do nothing the second time ([FavouriteListOps]).
+     */
+    private val unstored = MutableStateFlow<List<Change>>(emptyList())
+
     /** Bumped on every change; [written] catches up once the change is on disk. */
     private val version = MutableStateFlow(0L)
     private val written = MutableStateFlow(0L)
@@ -53,19 +61,28 @@ class DataStoreFavouritesRepository(
 
     init {
         scope.launch {
-            val stored = runCatching { store.data.first() }.getOrDefault(StoredFavourites())
-            // A change made before the file was read (there's none in the app: it waits for ready) wins.
-            if (version.value == 0L) state.value = stored.toDomain()
+            launch { outsideChanges.collect { dirty.trySend(Unit) } }
+            show(runCatching { store.data.first() }.getOrDefault(StoredFavourites()))
             loaded.value = true
             for (signal in dirty) {
                 val target = version.value
-                val snapshot = state.value
-                // A failed write keeps the list in memory; the next change tries again.
-                runCatchingNonCancellation { store.updateData { StoredFavourites.from(snapshot) } }
+                val changes = unstored.value
+                // A failed write keeps the changes in memory; the next one tries again.
+                runCatchingNonCancellation {
+                    // Without changes of our own, this only reads what's stored now.
+                    val stored = store.updateData { if (changes.isEmpty()) it else StoredFavourites.from(it.toDomain().with(changes)) }
+                    unstored.update { it.drop(changes.size) }
+                    show(stored)
+                }
                 written.update { maxOf(it, target) }
             }
         }
     }
+
+    /** What's stored, with the changes that aren't yet. */
+    private fun show(stored: StoredFavourites) = state.update { stored.toDomain().with(unstored.value) }
+
+    private fun List<Favourite>.with(changes: List<Change>) = changes.fold(this) { list, change -> change(list) }
 
     override fun add(added: List<Favourite>) = change { FavouriteListOps.add(it, added) }
 
@@ -74,12 +91,14 @@ class DataStoreFavouritesRepository(
     override fun reorder(ids: List<String>) = change { FavouriteListOps.reorder(it, ids) }
 
     override fun delete(id: String): RemovedFavourite? {
-        var removed: RemovedFavourite? = null
-        change { list -> FavouriteListOps.delete(list, id).also { removed = it.second }.first }
+        val removed = FavouriteListOps.delete(state.value, id).second ?: return null
+        change { FavouriteListOps.delete(it, id).first }
         return removed
     }
 
     override fun restore(removed: RemovedFavourite) = change { FavouriteListOps.restore(it, removed) }
+
+    override fun clear() = change { emptyList() }
 
     /** Suspends until every change made so far is stored. For tests. */
     suspend fun awaitWritten() {
@@ -87,10 +106,11 @@ class DataStoreFavouritesRepository(
         written.first { it >= target }
     }
 
-    private fun change(transform: (List<Favourite>) -> List<Favourite>) {
-        val before = state.value
+    private fun change(transform: Change) {
+        if (transform(state.value) == state.value) return
+        // Before the state: the writer may set that at any moment, and must know about this change.
+        unstored.update { it + transform }
         state.update(transform)
-        if (state.value == before) return
         version.update { it + 1 }
         dirty.trySend(Unit)
     }
@@ -100,16 +120,21 @@ class DataStoreFavouritesRepository(
 
         /** One per process: DataStore refuses a second active instance on the same file. */
         fun create(directory: String, scope: CoroutineScope): DataStoreFavouritesRepository =
-            DataStoreFavouritesRepository(createStore("${directory.trimEnd('/')}/$FILE_NAME", scope), scope)
-
-        internal fun createStore(path: String, scope: CoroutineScope): DataStore<StoredFavourites> = DataStoreFactory.create(
-            storage = OkioStorage(FileSystem.SYSTEM, StoredFavouritesSerializer) { path.toPath() },
-            // An unreadable file starts an empty list rather than crashing the app on every launch.
-            corruptionHandler = ReplaceFileCorruptionHandler { StoredFavourites() },
-            scope = scope,
-        )
+            DataStoreFavouritesRepository(
+                DataStoreFactory.create(
+                    storage = platformStorage(directory, FILE_NAME, StoredFavouritesSerializer),
+                    // An unreadable file starts an empty list rather than crashing the app on every launch.
+                    corruptionHandler = ReplaceFileCorruptionHandler { StoredFavourites() },
+                    scope = scope,
+                ),
+                scope,
+                platformStorageChanges(directory, FILE_NAME),
+            )
     }
 }
+
+/** Makes one change to the list, whichever list that is by then. */
+private typealias Change = (List<Favourite>) -> List<Favourite>
 
 /** `favourites.json`. Times as "HH:mm" and days as ISO names, so the widgets can read it without Kotlin. */
 @Serializable

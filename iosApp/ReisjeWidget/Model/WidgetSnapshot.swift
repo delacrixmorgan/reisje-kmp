@@ -10,6 +10,11 @@ struct WidgetSnapshot: Codable, Sendable, Equatable {
     var writtenAtEpochSeconds: Int64
     /// Every favourite, in the user's order.
     var routes: [Route]
+    /// "nl" or "en" when picked in the app's Settings; nil follows the phone.
+    var language: String?
+
+    /// The locale the widget's own words are in.
+    var locale: Locale { language.map(Locale.init(identifier:)) ?? .current }
 
     struct Route: Codable, Sendable, Equatable, Hashable {
         var id: String

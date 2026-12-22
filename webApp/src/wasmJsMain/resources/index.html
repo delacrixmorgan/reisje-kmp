@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reisje</title>
+    <meta name="description" content="The minutes until your next direct train in the Netherlands.">
+    <!-- The splash's yellow. The app sets it to its theme's background (Appearance.wasmJs.kt). -->
+    <meta name="theme-color" content="#ffc80b">
+    <!-- Every address here is relative, so the site also works in a folder (GitHub Pages: /reisje-kmp/). -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <!-- preloads: filled in by the :webApp:site task -->
+    <style>
+        html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+        body { background: #ffc80b; }
+        /* The first frame of the app's own splash (ui/splash/Splash.kt): same yellow, same arrow, same place. */
+        #launch { position: fixed; inset: 0; z-index: 1; background: #ffc80b; color: #202221; }
+        #launch svg { position: absolute; top: 50%; left: 50%; width: 192px; height: 192px; margin: -96px; }
+        #launch-below { position: absolute; top: calc(50% + 88px); left: 24px; right: 24px; text-align: center; font: 600 17px/1.4 system-ui, sans-serif; }
+        #launch-below p { max-width: 22em; margin: 0 auto 20px; }
+        #launch-below button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 24px; background: #202221; color: #fff; font: inherit; cursor: pointer; }
+        #launch-below button:focus-visible { outline: 3px solid #202221; outline-offset: 3px; }
+        /* Only when it takes a while: a line that keeps moving, so a slow connection doesn't look like a stuck page. */
+        #launch-wait { position: relative; width: 96px; height: 4px; margin: 0 auto; border-radius: 2px; overflow: hidden; background: rgba(32, 34, 33, .18); opacity: 0; animation: launch-show .3s 1.5s forwards; }
+        #launch-wait::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 2px; background: #202221; animation: launch-move 1.4s ease-in-out infinite; }
+        @keyframes launch-show { to { opacity: 1; } }
+        @keyframes launch-move { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+        @media (prefers-reduced-motion: reduce) { #launch-wait::after { animation-duration: 6s; } }
+        [hidden] { display: none; }
+    </style>
+    <script src="launch.js" defer></script>
+</head>
+<body>
+<div id="launch">
+    <svg viewBox="0 0 24 24" role="img" aria-label="Reisje" fill="none" stroke="currentColor" stroke-width="2.91" stroke-linecap="round" stroke-linejoin="round"><path d="M4.78 12H18.66M12.8 6.14L18.66 12L12.8 17.86"/></svg>
+    <div id="launch-below">
+        <div id="launch-wait"></div>
+        <div id="launch-problem" role="alert" hidden><p></p><button type="button" hidden></button></div>
+    </div>
+    <noscript><style>#launch-wait { display: none; }</style><p style="position:absolute;bottom:24px;left:24px;right:24px;text-align:center;font:600 17px/1.4 system-ui,sans-serif">Reisje needs JavaScript. · Reisje heeft JavaScript nodig.</p></noscript>
+</div>
+<!-- On its own: Compose empties the element it gets. -->
+<main id="app"></main>
+</body>
+</html>

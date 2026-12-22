@@ -2,7 +2,6 @@ package com.dontsaybojio.reisje.ui.widget
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,7 +26,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.union
 import com.dontsaybojio.reisje.data.FavouritesRepository
+import com.dontsaybojio.reisje.data.SettingsRepository
+import com.dontsaybojio.reisje.ui.components.pageWidth
 import com.dontsaybojio.reisje.domain.Favourite
 import com.dontsaybojio.reisje.platform.StatusBarIcons
 import com.dontsaybojio.reisje.resources.Res
@@ -46,8 +48,11 @@ import com.dontsaybojio.reisje.ui.components.PillButton
 import com.dontsaybojio.reisje.ui.components.ReisjeIcon
 import com.dontsaybojio.reisje.ui.components.Text
 import com.dontsaybojio.reisje.ui.components.routeText
+import com.dontsaybojio.reisje.ui.components.tapTarget
 import com.dontsaybojio.reisje.ui.theme.MinSize
+import com.dontsaybojio.reisje.ui.theme.AppAppearance
 import com.dontsaybojio.reisje.ui.theme.ReisjeTheme
+import com.dontsaybojio.reisje.ui.theme.Shapes
 import com.dontsaybojio.reisje.ui.theme.Spacing
 import com.dontsaybojio.reisje.ui.ui
 import org.jetbrains.compose.resources.stringResource
@@ -68,7 +73,7 @@ fun ChooseRouteScreen(
 ) {
     val colors = ReisjeTheme.colors
     Column(
-        Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = Spacing.s12))).verticalScroll(rememberScrollState()).pageWidth(),
     ) {
         PageTitleBar(
             title = stringResource(Res.string.title_widget_route),
@@ -100,6 +105,7 @@ private fun RouteChoice(f: Favourite, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = MinSize.savedRouteRow)
+            .tapTarget(Shapes.card, inside = true)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { this.selected = selected }
             .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
@@ -124,11 +130,14 @@ private fun RouteChoice(f: Favourite, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun WidgetRoutePicker(selectedId: String?, onPick: (String) -> Unit, onClose: () -> Unit, onOpenApp: () -> Unit) {
     val repository = remember { KoinPlatform.getKoin().get<FavouritesRepository>() }
-    val ready by repository.ready.collectAsState()
-    val favourites by repository.favourites.collectAsState()
-    ReisjeTheme {
-        StatusBarIcons(light = isSystemInDarkTheme())
-        if (!ready) {
+    val ready by repository.ready.collectAsStateWithLifecycle()
+    val favourites by repository.favourites.collectAsStateWithLifecycle()
+    val settings = remember { KoinPlatform.getKoin().get<SettingsRepository>() }
+    val settingsReady by settings.ready.collectAsStateWithLifecycle()
+    val appSettings by settings.settings.collectAsStateWithLifecycle()
+    AppAppearance(appSettings) {
+        StatusBarIcons(light = ReisjeTheme.colors.isDark)
+        if (!ready || !settingsReady) {
             Spacer(Modifier.fillMaxSize().background(ReisjeTheme.colors.background))
         } else {
             ChooseRouteScreen(favourites, selectedId, onPick, onClose, onOpenApp)

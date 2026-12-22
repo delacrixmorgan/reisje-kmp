@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dontsaybojio.reisje.resources.Res
 import com.dontsaybojio.reisje.resources.app_name
+import com.dontsaybojio.reisje.ui.splash.splashLogo
 import com.dontsaybojio.reisje.ui.theme.FavouriteColor
 import com.dontsaybojio.reisje.ui.theme.MinSize
 import com.dontsaybojio.reisje.ui.theme.ReisjeTheme
@@ -53,7 +54,7 @@ fun AppBar(
             ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LogoTile()
+            LogoTile(Modifier.splashLogo())
             Spacer(Modifier.size(Spacing.s12))
             Text(
                 stringResource(Res.string.app_name),
@@ -66,7 +67,7 @@ fun AppBar(
     }
 }
 
-/** The yellow tile with an ink arrow: the logo. [onYellow] swaps the colours for the yellow Welcome screen. */
+/** The yellow tile with an ink arrow: the logo, the same drawing as the app icon. [onYellow] swaps the colours for the yellow Welcome screen. */
 @Composable
 fun LogoTile(modifier: Modifier = Modifier, size: Dp = 34.dp, onYellow: Boolean = false) {
     val colors = ReisjeTheme.colors
@@ -75,7 +76,7 @@ fun LogoTile(modifier: Modifier = Modifier, size: Dp = 34.dp, onYellow: Boolean 
         modifier.size(size).clip(RoundedCornerShape(size * (10f / 34f))).background(fill),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(ReisjeIcon.ArrowRight, contentDescription = null, size = size * 0.6f, tint = arrow)
+        Icon(ReisjeIcon.Logo, contentDescription = null, size = size, tint = arrow)
     }
 }
 

@@ -34,8 +34,11 @@ Date: 2026-12-20. Unit tests run on the Android host and the iOS simulator (57 t
 | Station cache | 7 days. If a refresh fails, the old list is used and the download isn't tried again for an hour, so searching offline doesn't wait on the network for every keystroke. |
 | Departure refresh | Every **60 s while observed**. When a screen opens, a cache younger than 30 s isn't refetched. Pull-to-refresh (`refresh()`) fetches now and restarts the timer. Two screens on the same route share one loop. |
 | Back-off | 15 s, 30 s, 1 min, 2 min, then every 5 min. The last good departures and their fetch time stay, so the offline banner can say "times from 08:10". |
-| Language | `lang=nl` on a Dutch phone, `en` otherwise (`appLanguage()`). |
-| Later trains | `later(route, after)` sends `dateTime=` as Amsterdam time with offset (`2026-12-21T08:30:00+01:00`, the shape the proxy allows). Not cached. NS's `scrollRequestForwardContext` token is still available if phase 3 prefers it. |
+| Language | `lang=nl` on a Dutch phone, `en` otherwise (`appLanguage()`). The proxy drops it, because nothing the app uses from NS is translated and it would split the cache. |
+| Later trains | `later(route, after)` sends `dateTime=` as Amsterdam time with offset (`2026-12-21T08:30:00+01:00`, the shape the proxy allows). A page that follows on from the known trains is cached with them (see the next row); any other page isn't. NS's `scrollRequestForwardContext` token is still available if phase 3 prefers it. |
+| Clock moved back | A saved time that is still to come has an unknown age, so it counts as expired: the app fetches at once instead of waiting for the clock to catch up. |
+| Old files | At start, departure files are deleted for routes that are neither a favourite nor a favourite's way back. |
+| Offline depth | NS's first page is only 30–60 minutes of trains. A new page replaces everything up to the last trip in it, cancelled ones included, so a cancelled train never comes back; known trains after that stay. For Home's main card only, a second page is fetched when the known trains end within **45 minutes**, at most every **10 minutes** (`fetchAhead`). At most 24 trains per route. |
 
 ## Files
 

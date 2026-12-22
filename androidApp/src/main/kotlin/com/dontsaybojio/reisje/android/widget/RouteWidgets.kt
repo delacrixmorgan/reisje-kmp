@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.util.Log
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
@@ -28,11 +30,15 @@ import com.dontsaybojio.reisje.platform.WidgetPins
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.mp.KoinPlatform
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** What one widget shows. */
@@ -82,11 +88,46 @@ object RouteWidgets {
     suspend fun glanceIds(context: Context): List<GlanceId> =
         GlanceAppWidgetManager(context).getGlanceIds(RouteWidget::class.java)
 
+    private fun providers(context: Context) =
+        listOf(SmallRouteWidgetReceiver::class.java, MediumRouteWidgetReceiver::class.java).map { ComponentName(context, it) }
+
     fun hasWidgets(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context)
-        return listOf(SmallRouteWidgetReceiver::class.java, MediumRouteWidgetReceiver::class.java)
-            .any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
+        return providers(context).any { manager.getAppWidgetIds(it).isNotEmpty() }
     }
+
+    /**
+     * Takes every widget off the home screen (Reset app). Only the launcher can delete a widget, but
+     * Android drops the widgets of a provider that is switched off. So both are switched off until
+     * their widgets are gone, then on again, so new ones can be added.
+     */
+    suspend fun removeAll(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(NOW_WORK)
+        stop(context)
+        if (!hasWidgets(context)) return
+        // Which route each one shows. If a launcher keeps a widget after all, it says "No routes yet".
+        runCatching { glanceIds(context).forEach { id -> updateAppWidgetState(context, id) { it.clear() } } }
+            .onFailure { Log.w("ReisjeWidget", "couldn't clear the widgets' routes", it) }
+        try {
+            setProvidersEnabled(context, false)
+            // Android hears about it a second later, or up to ten just after the phone started.
+            withTimeoutOrNull(REMOVE_TIMEOUT) { while (hasWidgets(context)) delay(100.milliseconds) }
+        } finally {
+            setProvidersEnabled(context, true)
+        }
+    }
+
+    /** At every start: if the app was stopped halfway through [removeAll], its widgets couldn't be added any more. */
+    fun restoreProviders(context: Context) = setProvidersEnabled(context, true)
+
+    private fun setProvidersEnabled(context: Context, enabled: Boolean) {
+        val state = if (enabled) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        providers(context)
+            .filter { context.packageManager.getComponentEnabledSetting(it) != state }
+            .forEach { context.packageManager.setComponentEnabledSetting(it, state, PackageManager.DONT_KILL_APP) }
+    }
+
+    private val REMOVE_TIMEOUT = 20.seconds
 
     suspend fun chosenFavourite(context: Context, appWidgetId: Int): String? {
         val id = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)

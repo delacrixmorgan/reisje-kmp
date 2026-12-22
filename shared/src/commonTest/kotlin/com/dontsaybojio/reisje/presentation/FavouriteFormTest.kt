@@ -2,6 +2,7 @@
 
 package com.dontsaybojio.reisje.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import com.dontsaybojio.reisje.data.DepartureRepository
 import com.dontsaybojio.reisje.data.DirectTrainCheck
 import com.dontsaybojio.reisje.data.DirectTrains
@@ -35,6 +36,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -120,6 +122,7 @@ class FavouriteFormTest {
         existing: List<com.dontsaybojio.reisje.domain.Favourite> = emptyList(),
         editing: String? = null,
         nearest: StationRef? = null,
+        savedState: SavedStateHandle = SavedStateHandle(),
     ): Setup {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val clock = VirtualClock(ams("2026-12-21T08:12"), testScheduler)
@@ -141,6 +144,7 @@ class FavouriteFormTest {
             directTrains = DirectTrainCheck(departures, clock),
             nearestStation = { nearest },
             undoDelete = UndoDelete(favourites),
+            savedState = savedState,
         )
         runCurrent()
         return Setup(vm, favourites, api)
@@ -150,7 +154,7 @@ class FavouriteFormTest {
         vm.startSearch(end)
         vm.setQuery(query)
         runCurrent()
-        val option = vm.ui.value.search.results.first { it.station.code == code }
+        val option = vm.uiState.value.search.results.first { it.station.code == code }
         vm.choose(option.station)
         runCurrent()
     }
@@ -160,27 +164,27 @@ class FavouriteFormTest {
         val s = setup()
         val vm = s.vm
         // Opens searching From, blue for the first favourite.
-        assertEquals(StationEnd.From, vm.ui.value.search.end)
-        assertEquals(FavouriteColorId.Blue, vm.ui.value.form.color)
+        assertEquals(StationEnd.From, vm.uiState.value.search.end)
+        assertEquals(FavouriteColorId.Blue, vm.uiState.value.form.color)
 
         pick(vm, StationEnd.From, "zaan", "ZD")
         // From chosen: search moves on to To.
-        assertEquals(StationEnd.To, vm.ui.value.search.end)
+        assertEquals(StationEnd.To, vm.uiState.value.search.end)
         vm.setQuery("ams c")
         runCurrent()
-        assertEquals("ASD", vm.ui.value.search.results.first().station.code)
+        assertEquals("ASD", vm.uiState.value.search.results.first().station.code)
         vm.chooseFirst("ams c") // the keyboard's search key
         runCurrent()
 
-        assertNull(vm.ui.value.search.end)
-        assertEquals(RouteStatus.None, vm.ui.value.status)
-        assertTrue(vm.ui.value.canSave)
-        assertTrue(vm.ui.value.wayBackAvailable)
+        assertNull(vm.uiState.value.search.end)
+        assertEquals(RouteStatus.None, vm.uiState.value.status)
+        assertTrue(vm.uiState.value.canSave)
+        assertTrue(vm.uiState.value.wayBackAvailable)
 
         vm.setName("  To work ")
         vm.save()
         runCurrent()
-        assertTrue(vm.done.value)
+        assertNotNull(vm.uiState.value.savedFavouriteId)
         val saved = s.favourites.favourites.value
         assertEquals(2, saved.size)
         assertEquals(RouteKey("ZD", "ASD"), saved[0].route)
@@ -201,7 +205,7 @@ class FavouriteFormTest {
         runCurrent()
         vm.chooseFirst("zaandam")
         runCurrent()
-        assertEquals("ZD", vm.ui.value.form.from?.code)
+        assertEquals("ZD", vm.uiState.value.form.from?.code)
     }
 
     @Test
@@ -209,16 +213,16 @@ class FavouriteFormTest {
         val vm = setup().vm
         pick(vm, StationEnd.From, "zaandam", "ZD")
         pick(vm, StationEnd.To, "haarlem", "HLM")
-        assertEquals(RouteStatus.NoDirectTrains, vm.ui.value.status)
-        assertFalse(vm.ui.value.canSave)
+        assertEquals(RouteStatus.NoDirectTrains, vm.uiState.value.status)
+        assertFalse(vm.uiState.value.canSave)
         vm.save()
         runCurrent()
-        assertFalse(vm.done.value)
+        assertNull(vm.uiState.value.savedFavouriteId)
 
         // Swapping to a pair that has them clears it.
         pick(vm, StationEnd.To, "schiphol", "SHL")
-        assertEquals(RouteStatus.None, vm.ui.value.status)
-        assertTrue(vm.ui.value.canSave)
+        assertEquals(RouteStatus.None, vm.uiState.value.status)
+        assertTrue(vm.uiState.value.canSave)
     }
 
     @Test
@@ -226,7 +230,7 @@ class FavouriteFormTest {
         val s = setup()
         pick(s.vm, StationEnd.From, "zaandam", "ZD")
         pick(s.vm, StationEnd.To, "utrecht", "UT")
-        assertEquals(RouteStatus.CheckFailed, s.vm.ui.value.status)
+        assertEquals(RouteStatus.CheckFailed, s.vm.uiState.value.status)
         s.vm.setWayBack(false)
         s.vm.save()
         runCurrent()
@@ -245,7 +249,7 @@ class FavouriteFormTest {
         // Saved straight away, before the check that's on its way has run.
         s.vm.save()
         runCurrent()
-        assertTrue(s.vm.done.value)
+        assertNotNull(s.vm.uiState.value.savedFavouriteId)
         assertEquals(RouteKey("ZD", "SHL"), s.favourites.favourites.value.first().route)
     }
 
@@ -257,33 +261,33 @@ class FavouriteFormTest {
         s.vm.choose(StationRef("HLM", "Haarlem"))
         s.vm.save()
         runCurrent()
-        assertFalse(s.vm.done.value)
+        assertNull(s.vm.uiState.value.savedFavouriteId)
         assertTrue(s.favourites.favourites.value.isEmpty())
-        assertEquals(RouteStatus.NoDirectTrains, s.vm.ui.value.status)
+        assertEquals(RouteStatus.NoDirectTrains, s.vm.uiState.value.status)
     }
 
     @Test
     fun theNearestStationFillsFromAndSearchStartsAtTo() = runTest {
         val vm = setup(existing = SampleFavourites, nearest = StationRef("ZD", "Zaandam")).vm
-        assertEquals("ZD", vm.ui.value.form.from?.code)
-        assertTrue(vm.ui.value.form.fromIsNearest)
-        assertEquals(StationEnd.To, vm.ui.value.search.end)
+        assertEquals("ZD", vm.uiState.value.form.from?.code)
+        assertTrue(vm.uiState.value.form.fromIsNearest)
+        assertEquals(StationEnd.To, vm.uiState.value.search.end)
         // Before typing, the stations already in your favourites are suggested.
-        assertEquals(listOf("ZD", "ASD", "SHL"), vm.ui.value.search.results.map { it.station.code })
+        assertEquals(listOf("ZD", "ASD", "SHL"), vm.uiState.value.search.results.map { it.station.code })
         // Swapping moves the station away from From, and the "Nearest" tag goes.
         vm.swap()
         runCurrent()
-        assertFalse(vm.ui.value.form.fromIsNearest)
+        assertFalse(vm.uiState.value.form.fromIsNearest)
     }
 
     @Test
     fun editingKeepsTheIdAndPlaceAndStoresOnTopHours() = runTest {
         val s = setup(existing = SampleFavourites, editing = "work")
         val vm = s.vm
-        assertNull(vm.ui.value.search.end)
-        assertEquals("To work", vm.ui.value.form.name)
+        assertNull(vm.uiState.value.search.end)
+        assertEquals("To work", vm.uiState.value.form.name)
         // Unchanged stations need no check.
-        assertEquals(RouteStatus.None, vm.ui.value.status)
+        assertEquals(RouteStatus.None, vm.uiState.value.status)
 
         vm.setOnTopEnabled(true)
         vm.toggleDay(DayOfWeek.FRIDAY) // Monday–Thursday left
@@ -305,8 +309,59 @@ class FavouriteFormTest {
     fun editingCantTakeAnotherFavouritesRoute() = runTest {
         val vm = setup(existing = SampleFavourites, editing = "work").vm
         pick(vm, StationEnd.To, "schiphol", "SHL")
-        assertEquals(RouteStatus.Problem(RouteIssue.AlreadySaved), vm.ui.value.status)
-        assertFalse(vm.ui.value.canSave)
+        assertEquals(RouteStatus.Problem(RouteIssue.AlreadySaved), vm.uiState.value.status)
+        assertFalse(vm.uiState.value.canSave)
+    }
+
+    // --- After Android ended the app's process: a new ViewModel with the same saved state ---
+
+    @Test
+    fun anUnsavedNewFavouriteComesBackAndCanBeSaved() = runTest {
+        val saved = SavedStateHandle()
+        val before = setup(savedState = saved).vm
+        pick(before, StationEnd.From, "zaandam", "ZD")
+        pick(before, StationEnd.To, "schiphol", "SHL")
+        before.setName("Airport")
+        before.setColor(FavouriteColorId.Green)
+        before.setWayBack(false)
+        runCurrent()
+
+        val s = setup(savedState = saved)
+        assertEquals(before.uiState.value.form, s.vm.uiState.value.form)
+        assertNull(s.vm.uiState.value.search.end)
+        // NS is asked again about the restored route, so the status line doesn't stay on "checking".
+        assertEquals(1, s.api.tripsCalls.size)
+        assertEquals(RouteStatus.None, s.vm.uiState.value.status)
+        s.vm.save()
+        runCurrent()
+        assertEquals("Airport", s.favourites.favourites.value.single().name)
+    }
+
+    @Test
+    fun aHalfTypedSearchComesBackAndNearestLeavesItAlone() = runTest {
+        val saved = SavedStateHandle()
+        val before = setup(savedState = saved).vm
+        before.setQuery("haar")
+        runCurrent()
+
+        val ui = setup(nearest = zd, savedState = saved).vm.uiState.value
+        assertEquals(StationEnd.From, ui.search.end)
+        assertEquals("HLM", ui.search.results.first().station.code)
+        assertNull(ui.form.from)
+    }
+
+    @Test
+    fun unsavedChangesToAFavouriteComeBack() = runTest {
+        val saved = SavedStateHandle()
+        val before = setup(existing = SampleFavourites, editing = "home", savedState = saved).vm
+        before.toggleDay(DayOfWeek.SUNDAY)
+        before.setOnTopEnd(LocalTime(21, 30))
+        runCurrent()
+
+        val after = setup(existing = SampleFavourites, editing = "home", savedState = saved).vm
+        assertEquals(before.uiState.value.form, after.uiState.value.form)
+        assertEquals(LocalTime(21, 30), after.uiState.value.form.onTopEnd)
+        assertFalse(DayOfWeek.SUNDAY in after.uiState.value.form.onTopDays)
     }
 
     @Test

@@ -73,12 +73,12 @@ struct TripFetcher: Sendable {
     var language: String
     var session: URLSession = .shared
 
-    static func fromBundle() -> TripFetcher? {
+    static func fromBundle(locale: Locale) -> TripFetcher? {
         guard
             let text = Bundle.main.object(forInfoDictionaryKey: "ReisjeProxyBaseURL") as? String,
             let url = URL(string: text), url.scheme != nil
         else { return nil }
-        let language = Locale.current.language.languageCode?.identifier == "nl" ? "nl" : "en"
+        let language = locale.language.languageCode?.identifier == "nl" ? "nl" : "en"
         return TripFetcher(baseURL: url, language: language)
     }
 
@@ -102,6 +102,9 @@ struct TripFetcher: Sendable {
         components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         var request = URLRequest(url: components.url!)
         request.timeoutInterval = 10
+        // Always ask the proxy: an answer from URLSession's cache would be stamped as fetched now.
+        // `WidgetFetchCache` is the widget's cache.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         return request
     }
 

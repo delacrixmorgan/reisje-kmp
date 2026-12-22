@@ -19,6 +19,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SettingsRepositoryTest {
@@ -55,8 +56,35 @@ class SettingsRepositoryTest {
             it.update { s -> s.copy(firstLaunchDone = true) }
             it.awaitWritten()
         }
-        assertEquals("""{"version":1,"firstLaunchDone":true}""", SystemFileSystem.source(file).buffered().readString())
+        assertEquals("""{"version":1,"firstLaunchDone":true,"language":null,"theme":"auto"}""", SystemFileSystem.source(file).buffered().readString())
         withRepository { assertTrue(it.settings.value.firstLaunchDone) }
+    }
+
+    @Test
+    fun aFileFromBeforeSettingsFollowsThePhone() = runTest {
+        SystemFileSystem.createDirectories(dir)
+        SystemFileSystem.sink(file).buffered().use { it.writeString("""{"version":1,"firstLaunchDone":true}""") }
+        withRepository { assertEquals(AppSettings(firstLaunchDone = true, language = null, theme = AppTheme.Auto), it.settings.value) }
+    }
+
+    @Test
+    fun languageAndThemeSurviveARestart() = runTest {
+        withRepository {
+            it.update { s -> s.copy(language = AppLanguage.Dutch, theme = AppTheme.Dark) }
+            it.awaitWritten()
+        }
+        withRepository {
+            assertEquals(AppLanguage.Dutch, it.settings.value.language)
+            assertEquals(AppTheme.Dark, it.settings.value.theme)
+        }
+    }
+
+    @Test
+    fun languageTagsWithARegionAreRecognised() {
+        assertEquals(AppLanguage.Dutch, AppLanguage.fromTag("nl-NL"))
+        assertEquals(AppLanguage.English, AppLanguage.fromTag("en_GB"))
+        assertNull(AppLanguage.fromTag("fr"))
+        assertNull(AppLanguage.fromTag(null))
     }
 
     @Test

@@ -3,8 +3,9 @@
 A Cloudflare Worker between the app and NS. It is the **only** place the NS subscription key exists.
 
 - Forwards `GET /v3/trips` (`fromStation`, `toStation`, `dateTime`, `lang`) and `GET /v2/stations`. Every other path or parameter is rejected, so the key can't be used for other NS APIs.
-- Caches at the edge: trips about 30 s per route, stations for a day. The cache key is our own normalised URL and never includes the key.
+- Caches at the edge: trips about 30 s per route, stations for a day. `lang` is accepted but dropped, so every language shares one entry. The cache key is our own normalised URL and never includes the key. Clients get `no-store`: the app and widgets keep their own caches.
 - Limits each client to 120 requests to NS per minute, then answers 429 with `Retry-After`. Cached answers don't count. A client is an IPv4 address or an IPv6 /64, because the app has no accounts and an ID it sent could be faked. Cloudflare counts approximately and per location, so this isn't a cap on total NS use. Set in `wrangler.jsonc` (`ratelimits`); code in `src/rateLimit.ts`.
+- Lets a browser read the answers, errors too, only on `dontsaybojio.com`, its subdomains and localhost (CORS, `src/cors.ts`). The apps don't need it. It isn't protection: anyone can still send requests, and the rate limit covers those.
 - Maps NS errors to 502 (and 429 to 503) without passing NS's error body through.
 - `GET /health` for monitoring.
 

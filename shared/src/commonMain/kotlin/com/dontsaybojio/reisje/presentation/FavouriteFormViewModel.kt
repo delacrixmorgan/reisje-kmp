@@ -1,5 +1,6 @@
 package com.dontsaybojio.reisje.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dontsaybojio.reisje.data.DirectTrainCheck
@@ -18,7 +19,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
  * Where "Nearest" comes from: `LocationNearestStation` in the app (CoreLocation, Fused Location).
@@ -36,6 +38,9 @@ import kotlinx.datetime.LocalTime
 fun interface NearestStationSource {
     /** The nearest station if location is allowed and one is close enough; null otherwise. Never asks for permission. */
     suspend fun nearest(): StationRef?
+
+    /** Drops a station found earlier, and a lookup still running (Reset app). */
+    suspend fun forget() {}
 }
 
 object NoNearestStation : NearestStationSource {
@@ -55,18 +60,23 @@ data class StationSearchUi(
     val failed: Boolean = false,
 )
 
-data class FavouriteFormUi(
+/** Everything New favourite and Edit favourite show. */
+data class FavouriteFormUiState(
     val form: FavouriteForm,
     val search: StationSearchUi,
     val status: RouteStatus,
     val canSave: Boolean,
     /** New favourite: the reverse route isn't saved yet, so "Also save the way back" shows. */
     val wayBackAvailable: Boolean,
+    /** Set once saved (New favourite: the first of the pair): the screen then closes. */
+    val savedFavouriteId: String? = null,
 )
 
 /**
- * New favourite ([favouriteId] null) or Edit favourite. [done] turns true once saved; the screen
- * then closes. Station search runs on the device, over [StationRepository]'s cached list.
+ * New favourite ([favouriteId] null) or Edit favourite. Station search runs on the device, over [StationRepository]'s cached list.
+ *
+ * What's been filled in is kept in [savedState], so it's still there when Android ends the app's
+ * process in the background and the user comes back.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class FavouriteFormViewModel(
@@ -76,26 +86,25 @@ class FavouriteFormViewModel(
     private val directTrains: DirectTrainCheck,
     nearestStation: NearestStationSource,
     private val undoDelete: UndoDelete,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
     val isNew: Boolean = favouriteId == null
     private val original: Favourite? = favouriteId?.let { id -> favourites.favourites.value.firstOrNull { it.id == id } }
 
+    private val restored: Draft? = savedState.get<String>(DRAFT_KEY)
+        ?.let { runCatching { Json.decodeFromString(Draft.serializer(), it) }.getOrNull() }
+
     private val form = MutableStateFlow(
-        original?.let(FavouriteForm::of) ?: FavouriteForm(color = FavouriteForm.defaultColor(favourites.favourites.value)),
+        restored?.form ?: original?.let(FavouriteForm::of) ?: FavouriteForm(color = FavouriteForm.defaultColor(favourites.favourites.value)),
     )
-    private val searchEnd = MutableStateFlow(if (original == null) StationEnd.From else null)
-    private val query = MutableStateFlow("")
+    private val searchEnd = MutableStateFlow(if (restored != null) restored.searchEnd else if (original == null) StationEnd.From else null)
+    private val query = MutableStateFlow(restored?.query.orEmpty())
     private val checks = MutableStateFlow<Map<RouteKey, DirectTrains>>(emptyMap())
     private var checkJob: Job? = null
     private var checkingRoute: RouteKey? = null
 
-    private val saved = MutableStateFlow(false)
-    val done: StateFlow<Boolean> = saved.asStateFlow()
-
-    /** The favourite that was saved (New favourite: the first of the pair), once [done]. */
-    var savedFavouriteId: String? = null
-        private set
+    private val savedId = MutableStateFlow<String?>(null)
 
     /** The favourite was deleted elsewhere while being edited (or never existed): the screen closes. */
     val missing: Boolean get() = favouriteId != null && original == null
@@ -104,10 +113,16 @@ class FavouriteFormViewModel(
         .mapLatest { (q, end, list) -> searchResults(q, end, list) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SearchResult())
 
-    val ui: StateFlow<FavouriteFormUi> = combine(form, searchEnd, results, checks, favourites.favourites, ::buildUi)
+    val uiState: StateFlow<FavouriteFormUiState> = combine(form, searchEnd, results, checks, favourites.favourites, ::buildUi)
+        .combine(savedId) { ui, id -> ui.copy(savedFavouriteId = id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, buildUi(form.value, searchEnd.value, SearchResult(), checks.value, favourites.favourites.value))
 
     init {
+        viewModelScope.launch {
+            combine(form, searchEnd, query, ::Draft).collect { savedState[DRAFT_KEY] = Json.encodeToString(Draft.serializer(), it) }
+        }
+        // NS's answer isn't kept: ask again for the restored route.
+        if (restored != null) routeChanged()
         if (original == null) {
             viewModelScope.launch {
                 val nearest = runCatchingNonCancellation { nearestStation.nearest() }.getOrNull() ?: return@launch
@@ -177,10 +192,10 @@ class FavouriteFormViewModel(
 
     /** Saves once NS has answered for this route (waiting for an answer that's on its way). */
     fun save() {
-        if (saved.value) return
+        if (savedId.value != null) return
         viewModelScope.launch {
             checkJob?.join()
-            // Built from the inputs, not read from [ui]: that may not have caught up with the answer yet.
+            // Built from the inputs, not read from [uiState]: that may not have caught up with the answer yet.
             val current = buildUi(form.value, searchEnd.value, results.value, checks.value, favourites.favourites.value)
             if (!current.canSave) return@launch
             val f = current.form
@@ -188,17 +203,18 @@ class FavouriteFormViewModel(
             val to = f.to ?: return@launch
             val name = f.name.trim()
             if (original == null) {
+                val id = newFavouriteId()
                 val added = buildList {
-                    add(Favourite(newFavouriteId(), from, to, name, f.color).also { savedFavouriteId = it.id })
+                    add(Favourite(id, from, to, name, f.color))
                     // The way back in the same colour, unnamed: the user names it if they want to.
                     if (f.wayBack && current.wayBackAvailable) add(Favourite(newFavouriteId(), to, from, "", f.color))
                 }
                 favourites.add(added)
+                savedId.value = id
             } else {
                 favourites.update(original.copy(from = from, to = to, name = name, color = f.color, onTop = f.onTopRule))
-                savedFavouriteId = original.id
+                savedId.value = original.id
             }
-            saved.value = true
         }
     }
 
@@ -222,6 +238,9 @@ class FavouriteFormViewModel(
         }
     }
 
+    @Serializable
+    private data class Draft(val form: FavouriteForm, val searchEnd: StationEnd?, val query: String)
+
     private data class SearchResult(val options: List<StationOption> = emptyList(), val noMatches: Boolean = false, val failed: Boolean = false)
 
     private suspend fun searchResults(q: String, end: StationEnd?, list: List<Favourite>): SearchResult {
@@ -238,11 +257,11 @@ class FavouriteFormViewModel(
         )
     }
 
-    private fun buildUi(f: FavouriteForm, end: StationEnd?, r: SearchResult, c: Map<RouteKey, DirectTrains>, list: List<Favourite>): FavouriteFormUi {
+    private fun buildUi(f: FavouriteForm, end: StationEnd?, r: SearchResult, c: Map<RouteKey, DirectTrains>, list: List<Favourite>): FavouriteFormUiState {
         val issue = f.issue(list, favouriteId)
         val unchanged = original != null && f.route == original.route
         val status = routeStatus(issue, f.route?.let { c[it] }, unchanged)
-        return FavouriteFormUi(
+        return FavouriteFormUiState(
             form = f,
             search = StationSearchUi(end, r.options, r.noMatches, r.failed),
             status = status,
@@ -253,5 +272,6 @@ class FavouriteFormViewModel(
 
     private companion object {
         const val MAX_RESULTS = 8
+        const val DRAFT_KEY = "draft"
     }
 }

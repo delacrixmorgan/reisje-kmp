@@ -2,6 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "reisje-proxy",
   "main": "src/index.ts",
+  // Our own domain only: the cache does nothing on *.workers.dev.
+  "workers_dev": false,
+  "routes": [{ "pattern": "reisje-api.dontsaybojio.com", "custom_domain": true }],
   "compatibility_date": "2026-12-01",
   "vars": {
     "NS_BASE_URL": "https://gateway.apiportal.ns.nl/reisinformatie-api/api"

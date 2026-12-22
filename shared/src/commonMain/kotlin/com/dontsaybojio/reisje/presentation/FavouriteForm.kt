@@ -9,11 +9,14 @@ import com.dontsaybojio.reisje.domain.StationEnd
 import com.dontsaybojio.reisje.domain.StationRef
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.Serializable
 
 /**
  * What New favourite (`04-new-favourite.png`) and Edit favourite (`11-edit-favourite.png`) are editing.
  * Pure: every rule about what can be saved lives here and in [FavouriteForm.issue].
+ * Serializable, so [FavouriteFormViewModel] can keep an unsaved one when Android ends the app's process.
  */
+@Serializable
 data class FavouriteForm(
     val from: StationRef? = null,
     val to: StationRef? = null,

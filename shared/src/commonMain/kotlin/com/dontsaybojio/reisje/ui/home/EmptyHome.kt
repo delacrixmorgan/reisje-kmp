@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,7 +26,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.dontsaybojio.reisje.platform.DataSafety
+import com.dontsaybojio.reisje.platform.currentPlatform
+import com.dontsaybojio.reisje.platform.dataSafety
 import com.dontsaybojio.reisje.resources.Res
+import com.dontsaybojio.reisje.resources.empty_home_tip_expires
+import com.dontsaybojio.reisje.resources.empty_home_tip_in_browser
+import com.dontsaybojio.reisje.ui.theme.windowLayout
 import com.dontsaybojio.reisje.resources.action_add_first_route
 import com.dontsaybojio.reisje.resources.empty_home_body
 import com.dontsaybojio.reisje.resources.empty_home_tip_colours
@@ -50,31 +57,51 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun EmptyHome(onNewFavourite: () -> Unit) {
+    Column(Modifier.padding(horizontal = Spacing.screen)) {
+        EmptyHomeCard(onNewFavourite)
+        Spacer(Modifier.size(Spacing.s24))
+        EmptyHomeTips()
+    }
+}
+
+/** The picture, "No routes yet" and the button. Tighter in a low window, so the button stays in view. */
+@Composable
+internal fun EmptyHomeCard(onNewFavourite: () -> Unit) {
     val colors = ReisjeTheme.colors
     val type = ReisjeTheme.type
-    Column(Modifier.padding(horizontal = Spacing.screen)) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(Shapes.mainCard)
-                .background(colors.surface)
-                .padding(horizontal = Spacing.s24, vertical = Spacing.s28),
-        ) {
-            RouteLinePicture(Modifier.fillMaxWidth().padding(horizontal = Spacing.s8, vertical = Spacing.s16))
-            Spacer(Modifier.size(Spacing.s28))
-            Text(stringResource(Res.string.empty_home_title), type.titleL, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.size(Spacing.s8))
-            Text(stringResource(Res.string.empty_home_body), type.body, color = colors.textBody)
-            Spacer(Modifier.size(Spacing.s24))
-            PillButton(stringResource(Res.string.action_add_first_route), onNewFavourite, Modifier.fillMaxWidth(), icon = ReisjeIcon.Plus)
-        }
-        Spacer(Modifier.size(Spacing.s24))
+    val short = ReisjeTheme.windowLayout.short
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(Shapes.mainCard)
+            .background(colors.surface)
+            .padding(horizontal = Spacing.s24, vertical = if (short) Spacing.s20 else Spacing.s28),
+    ) {
+        RouteLinePicture(Modifier.fillMaxWidth().padding(horizontal = Spacing.s8, vertical = if (short) 0.dp else Spacing.s16))
+        Spacer(Modifier.size(if (short) Spacing.s16 else Spacing.s28))
+        Text(stringResource(Res.string.empty_home_title), type.titleL, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.size(Spacing.s8))
+        Text(stringResource(Res.string.empty_home_body), type.body, color = colors.textBody)
+        Spacer(Modifier.size(if (short) Spacing.s16 else Spacing.s24))
+        PillButton(stringResource(Res.string.action_add_first_route), onNewFavourite, Modifier.fillMaxWidth(), icon = ReisjeIcon.Plus)
+    }
+}
+
+/** The tips (three; the web has no widgets, and says how long routes stay there instead): under the card, or beside it in a wide window. */
+@Composable
+internal fun EmptyHomeTips(modifier: Modifier = Modifier) {
+    Column(modifier) {
         SectionHeader(stringResource(Res.string.empty_home_tips_title))
         Spacer(Modifier.size(Spacing.s12))
         Column(Modifier.padding(horizontal = Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
             Tip(FavouriteColor.Blue, stringResource(Res.string.empty_home_tip_colours))
             Tip(FavouriteColor.Orange, stringResource(Res.string.empty_home_tip_way_back))
-            Tip(FavouriteColor.Green, stringResource(Res.string.empty_home_tip_widget))
+            if (currentPlatform.hasWidgets) Tip(FavouriteColor.Green, stringResource(Res.string.empty_home_tip_widget))
+            when (remember { dataSafety() }) {
+                DataSafety.Safe -> {}
+                DataSafety.InBrowser -> Tip(FavouriteColor.Green, stringResource(Res.string.empty_home_tip_in_browser))
+                DataSafety.Expires -> Tip(FavouriteColor.Green, stringResource(Res.string.empty_home_tip_expires))
+            }
         }
     }
 }

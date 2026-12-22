@@ -17,9 +17,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +33,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -53,6 +58,7 @@ private val IndicatorSize = 40.dp
  * Pull to refresh (DESIGN.md §10) around one vertically scrolling child. Pulling down past the top by
  * 72 dp and letting go calls [onRefresh]; a round surface with a spinning arc follows the finger and
  * stays while [refreshing]. Screen readers get a "Refresh" action instead of the gesture.
+ * On the web there's a refresh button too, on the screens themselves.
  * [indicatorTop] places the indicator, e.g. below the status bar.
  */
 @Composable
@@ -73,6 +79,8 @@ fun PullToRefreshBox(
         if (refreshing) pulled.animateTo(thresholdPx, tween(180)) else pulled.animateTo(0f, tween(220))
     }
 
+    // A mouse wheel or touchpad can't let go, and turning it further at the top isn't meant as a pull.
+    var wheel by remember { mutableStateOf(false) }
     val connection = remember(thresholdPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -87,7 +95,7 @@ fun PullToRefreshBox(
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 // What the list couldn't scroll at its top becomes the pull, with resistance.
-                if (source == NestedScrollSource.UserInput && available.y > 0 && !currentRefreshing) {
+                if (!wheel && source == NestedScrollSource.UserInput && available.y > 0 && !currentRefreshing) {
                     scope.launch { pulled.snapTo(min(pulled.value + available.y * 0.5f, thresholdPx * 1.6f)) }
                     return Offset(0f, available.y)
                 }
@@ -110,6 +118,9 @@ fun PullToRefreshBox(
     val refreshLabel = stringResource(Res.string.a11y_refresh)
     Box(
         modifier
+            .pointerInput(Unit) {
+                awaitPointerEventScope { while (true) wheel = awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Scroll }
+            }
             .nestedScroll(connection)
             .semantics { customActions = listOf(CustomAccessibilityAction(refreshLabel) { currentOnRefresh(); true }) },
     ) {

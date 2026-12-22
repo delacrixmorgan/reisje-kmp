@@ -35,18 +35,15 @@ import kotlin.time.Instant
 /** Debug only: the phase 2 repositories, countdown and on-top rules running on live proxy data. */
 @Composable
 internal fun DataDebugScreen(onBack: () -> Unit, vm: DataDebugViewModel = koinViewModel()) {
-    val rows by vm.rows.collectAsStateWithLifecycle()
-    val queryState = rememberTextFieldState(vm.query.value)
-    LaunchedEffect(queryState) { snapshotFlow { queryState.text.toString() }.collect { vm.query.value = it } }
-    val results by vm.results.collectAsStateWithLifecycle()
-    val stationStatus by vm.stationStatus.collectAsStateWithLifecycle()
-    val nearest by vm.nearest.collectAsStateWithLifecycle()
+    val uiState by vm.uiState.collectAsStateWithLifecycle()
+    val queryState = rememberTextFieldState(uiState.query)
+    LaunchedEffect(queryState) { snapshotFlow { queryState.text.toString() }.collect(vm::setQuery) }
     val tnum = TextStyle(fontFamily = figtree(), fontFeatureSettings = "tnum")
 
     DebugScaffold(title = "Data layer", onBack = onBack) {
         T("Refreshes every 60 s while this screen is visible; backs off on errors. ★ = on top now.", size = 13, color = DebugColors.Muted)
-        if (rows.isEmpty()) T("Loading…")
-        rows.forEach { row ->
+        if (uiState.rows.isEmpty()) T("Loading…")
+        uiState.rows.forEach { row ->
             DebugCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -83,7 +80,7 @@ internal fun DataDebugScreen(onBack: () -> Unit, vm: DataDebugViewModel = koinVi
         }
 
         T("Stations", size = 20, weight = FontWeight.Bold)
-        T(stationStatus, size = 13, color = DebugColors.Muted)
+        T(uiState.stationStatus, size = 13, color = DebugColors.Muted)
         BasicTextField(
             state = queryState,
             lineLimits = TextFieldLineLimits.SingleLine,
@@ -94,14 +91,14 @@ internal fun DataDebugScreen(onBack: () -> Unit, vm: DataDebugViewModel = koinVi
                 inner()
             },
         )
-        results.forEach { s ->
+        uiState.results.forEach { s ->
             T("${s.name}  ·  ${s.code} · ${s.country}${if (s.synonyms.isNotEmpty()) " · aka ${s.synonyms.joinToString()}" else ""}", size = 14)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DebugButton("Near Zaandam", color = DebugColors.Blue) { vm.findNearest("Zaanstad centre", 52.4380, 4.8270) }
             DebugButton("Near Berlin", color = DebugColors.Blue) { vm.findNearest("Berlin", 52.5200, 13.4050) }
         }
-        nearest?.let { (label, n) ->
+        uiState.nearest?.let { (label, n) ->
             T(
                 if (n == null) "$label: no Dutch station within 25 km"
                 else "$label: ${n.station.name} (${n.station.code}), ${(n.distanceMeters / 100).toInt() / 10.0} km",

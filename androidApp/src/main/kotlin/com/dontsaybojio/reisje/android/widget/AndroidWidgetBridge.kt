@@ -37,4 +37,8 @@ class AndroidWidgetBridge(context: Context) : WidgetBridge {
         )
         return manager.requestPinAppWidget(ComponentName(context, receiver), null, callback)
     }
+
+    override fun removeWidgets() {
+        RouteWidgets.scope.launch { RouteWidgets.removeAll(context) }
+    }
 }

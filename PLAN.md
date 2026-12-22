@@ -12,7 +12,7 @@
 |---|---|---|
 | Which trains? | **Direct trains only** | Drop every trip with a transfer. A route with no direct trains can't be saved (New favourite says so). |
 | Cancelled trains? | **Don't show them** | Filter them out before the countdown. The next running train simply moves up. |
-| Languages | **English + Dutch** from v1 | All strings in resources from phase 1 (`values/` + `values-nl/`), app and widgets. The phone's language decides; English is the fallback. |
+| Languages | **English + Dutch** from v1 | All strings in resources from phase 1 (`values/` + `values-nl/`), app and widgets. The phone's language decides until one is picked in Settings; English is the fallback. |
 | Distribution | **Public store release** (App Store + Google Play) | The NS key must never ship in the app: a proxy holds it (phase 0). Check NS API terms, privacy policy and store listings in both languages before release. |
 
 ---

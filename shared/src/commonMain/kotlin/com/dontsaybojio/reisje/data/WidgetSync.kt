@@ -7,6 +7,7 @@ import com.dontsaybojio.reisje.platform.WidgetBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -22,15 +23,17 @@ import kotlin.time.Instant
  * Keeps `widget-snapshot.json` in step with the app (PLAN.md phase 6, "Shared cache").
  *
  * - [start]: rewrites the snapshot whenever the favourites change (new, edited, reordered,
- *   deleted, undone) or a route's departures are fetched, then asks the host to redraw its widgets.
+ *   deleted, undone), the language does, or a route's departures are fetched, then asks the host to redraw its widgets.
+ *   Before that, it clears departure files no favourite uses any more ([DepartureRepository.deleteUnused]).
  * - [refresh]: background work (Android's WorkManager, the debug menu) fetches the routes itself:
  *   NS's first page, plus a second page from its last train, so a widget has about an hour of trains.
  *
- * The app's own fetches only bring the first page (about half an hour). They replace what they
+ * The app's own fetches mostly bring the first page (about half an hour). They replace what they
  * cover; trains from an earlier second page are kept after them ([WidgetCountdown.merge]).
  */
 class WidgetSync(
     private val favourites: FavouritesRepository,
+    private val settings: SettingsRepository,
     private val departures: DepartureRepository,
     private val store: FileStore,
     private val bridge: WidgetBridge,
@@ -44,7 +47,13 @@ class WidgetSync(
 
     /** The most complete list per route ([com.dontsaybojio.reisje.domain.RouteKey.id]); loaded from the last snapshot. */
     private var known: MutableMap<String, Known>? = null
-    private var lastWritten: List<WidgetSnapshot.Route>? = null
+    private var lastWritten: Contents? = null
+
+    /** What makes the file worth writing again; the time it was written doesn't. */
+    private data class Contents(val routes: List<WidgetSnapshot.Route>, val language: String?)
+
+    private val WidgetSnapshot.contents get() = Contents(routes, language)
+
     private var started = false
 
     @OptIn(FlowPreview::class)
@@ -52,9 +61,9 @@ class WidgetSync(
         if (started) return
         started = true
         scope.launch {
-            // Never write an empty list before the stored favourites are read: every widget would say "deleted".
-            favourites.ready.first { it }
-            merge(favourites.favourites.map { }, departures.fetched.map { })
+            // This waits for the stored favourites too. An empty list written before that would make every widget say "deleted".
+            departures.deleteUnused(favourites)
+            merge(favourites.favourites.map { }, settings.settings.map { it.language }.distinctUntilChanged().map { }, departures.fetched.map { })
                 .debounce(debounce)
                 .collect { runCatchingNonCancellation { write() } }
         }
@@ -62,6 +71,15 @@ class WidgetSync(
 
     /** Builds the snapshot from what is known now and writes it if anything changed. */
     suspend fun write(): WidgetSnapshot = lock.withLock { writeLocked() }
+
+    /** Writes the snapshot from scratch, without the trains known so far (Reset app: clear the favourites first). */
+    suspend fun restart() {
+        lock.withLock {
+            known = mutableMapOf()
+            lastWritten = null
+            writeLocked()
+        }
+    }
 
     /**
      * Fetches [favouriteIds] (every favourite when null) and writes the snapshot. Returns how many
@@ -80,8 +98,9 @@ class WidgetSync(
                 failures++
                 continue
             }
-            val page1 = first.departures.map(WidgetSnapshot.Item::of)
-            val after = first.departures.maxOfOrNull { it.plannedDeparture }
+            // Only what NS just sent: the later trains it keeps from before are what page 2 is there to renew.
+            val after = first.lastFreshDeparture
+            val page1 = first.departures.filter { after != null && it.plannedDeparture <= after }.map(WidgetSnapshot.Item::of)
             val page2 = if (after == null) {
                 emptyList()
             } else {
@@ -97,39 +116,47 @@ class WidgetSync(
     }
 
     private suspend fun writeLocked(): WidgetSnapshot {
+        settings.ready.first { it }
         val known = knownLocked()
         val now = clock.now()
         val routes = favourites.favourites.value.map { favourite ->
             val key = favourite.route.id
-            val best = best(known[key], departures.cached(favourite.route))
+            val best = best(known[key], departures.cached(favourite.route), now)
             val pruned = best.copy(items = WidgetCountdown.prune(best.items, now).sortedBy { it.departureEpochSeconds }.take(MAX_TRAINS))
             known[key] = pruned
             favourite.toWidgetRoute(pruned)
         }
-        val snapshot = WidgetSnapshot(writtenAtEpochSeconds = now.epochSeconds, routes = routes)
-        if (routes != lastWritten) {
+        val snapshot = WidgetSnapshot(writtenAtEpochSeconds = now.epochSeconds, routes = routes, language = settings.settings.value.language?.tag)
+        if (snapshot.contents != lastWritten) {
             store.write(WidgetSnapshot.FILE_NAME, WidgetSnapshot.encode(snapshot))
-            lastWritten = routes
+            lastWritten = snapshot.contents
             bridge.reloadWidgets()
         }
         return snapshot
     }
 
-    /** The newer list wins where the two overlap; the older one may add trains after it. */
-    private fun best(known: Known?, cached: RouteDepartures): Known {
+    /**
+     * The newer list wins where the two overlap; the older one may add trains after it. A known list from
+     * the future (the phone's clock was moved back) doesn't count as newer.
+     */
+    private fun best(known: Known?, cached: RouteDepartures, now: Instant): Known {
         val fresh = cached.fetchedAt?.let { Known(it, cached.departures.map(WidgetSnapshot.Item::of)) }
         val knownAt = known?.fetchedAt
         return when {
             fresh == null -> known ?: Known(null, emptyList())
             knownAt == null -> fresh
-            fresh.fetchedAt!! >= knownAt -> Known(fresh.fetchedAt, WidgetCountdown.merge(fresh.items, known.items))
+            fresh.fetchedAt!! >= knownAt || knownAt > now -> {
+                // A train the fresh answer covers but doesn't list was cancelled: don't bring it back.
+                val until = cached.freshUntil?.epochSeconds ?: Long.MIN_VALUE
+                Known(fresh.fetchedAt, WidgetCountdown.merge(fresh.items, known.items.filter { it.plannedEpochSeconds > until }))
+            }
             else -> Known(knownAt, WidgetCountdown.merge(known.items, fresh.items))
         }
     }
 
     private suspend fun knownLocked(): MutableMap<String, Known> = known ?: run {
         val previous = WidgetSnapshot.decode(store.read(WidgetSnapshot.FILE_NAME))
-        lastWritten = previous?.routes
+        lastWritten = previous?.contents
         previous?.routes.orEmpty()
             .associate { "${it.fromCode}-${it.toCode}" to Known(it.fetchedAtEpochSeconds?.let(Instant::fromEpochSeconds), it.departures) }
             .toMutableMap()

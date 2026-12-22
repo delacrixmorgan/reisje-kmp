@@ -5,7 +5,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.core.okio.OkioSerializer
-import androidx.datastore.core.okio.OkioStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,12 +12,40 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import okio.BufferedSink
 import okio.BufferedSource
-import okio.FileSystem
-import okio.Path.Companion.toPath
+
+/** The languages Reisje is translated into. [tag] is what the phone, NS and the widgets call it. */
+@Serializable
+enum class AppLanguage(val tag: String) {
+    @SerialName("en")
+    English("en"),
+
+    @SerialName("nl")
+    Dutch("nl"),
+    ;
+
+    companion object {
+        /** "nl-NL" and "nl" are Dutch; null for a language Reisje doesn't have. */
+        fun fromTag(tag: String?): AppLanguage? = tag?.substringBefore('-')?.substringBefore('_')?.lowercase()?.let { t -> entries.firstOrNull { it.tag == t } }
+    }
+}
+
+/** Light or dark, or whatever the phone is set to. */
+@Serializable
+enum class AppTheme {
+    @SerialName("auto")
+    Auto,
+
+    @SerialName("light")
+    Light,
+
+    @SerialName("dark")
+    Dark,
+}
 
 /** App settings that aren't favourites. Stored as `settings.json` next to `favourites.json`. */
 @Serializable
@@ -26,6 +53,9 @@ data class AppSettings(
     val version: Int = VERSION,
     /** Welcome and Nearest station have been seen (or skipped): the app opens on Home from now on. */
     val firstLaunchDone: Boolean = false,
+    /** Picked in Settings; null until then, which follows the phone (English if it's in neither language). */
+    val language: AppLanguage? = null,
+    val theme: AppTheme = AppTheme.Auto,
 ) {
     companion object {
         const val VERSION = 1
@@ -58,6 +88,8 @@ class InMemorySettingsRepository(initial: AppSettings = AppSettings()) : Setting
 class DataStoreSettingsRepository(
     private val store: DataStore<AppSettings>,
     private val scope: CoroutineScope,
+    /** Corrects the stored settings before anyone sees them. */
+    private val onLoad: (AppSettings) -> AppSettings = { it },
 ) : SettingsRepository {
 
     private val state = MutableStateFlow(AppSettings())
@@ -71,7 +103,7 @@ class DataStoreSettingsRepository(
     init {
         scope.launch {
             val stored = runCatching { store.data.first() }.getOrDefault(AppSettings())
-            if (!changedBeforeLoad) state.value = stored
+            if (!changedBeforeLoad) state.value = onLoad(stored)
             loaded.value = true
         }
     }
@@ -93,13 +125,18 @@ class DataStoreSettingsRepository(
         const val FILE_NAME = "settings.json"
 
         /** One per process: DataStore refuses a second active instance on the same file. */
-        fun create(directory: String, scope: CoroutineScope): DataStoreSettingsRepository = DataStoreSettingsRepository(
+        fun create(
+            directory: String,
+            scope: CoroutineScope,
+            onLoad: (AppSettings) -> AppSettings = { it },
+        ): DataStoreSettingsRepository = DataStoreSettingsRepository(
             DataStoreFactory.create(
-                storage = OkioStorage(FileSystem.SYSTEM, AppSettingsSerializer) { "${directory.trimEnd('/')}/$FILE_NAME".toPath() },
+                storage = platformStorage(directory, FILE_NAME, AppSettingsSerializer),
                 corruptionHandler = ReplaceFileCorruptionHandler { AppSettings() },
                 scope = scope,
             ),
             scope,
+            onLoad,
         )
     }
 }

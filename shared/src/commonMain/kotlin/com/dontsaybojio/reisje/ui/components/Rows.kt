@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
+import com.dontsaybojio.reisje.ui.motion.RoutePart
+import com.dontsaybojio.reisje.ui.motion.routeShared
 import com.dontsaybojio.reisje.ui.theme.FavouriteColor
 import com.dontsaybojio.reisje.ui.theme.MinSize
 import com.dontsaybojio.reisje.ui.theme.ReisjeTheme
@@ -107,8 +109,10 @@ fun SavedRouteRow(
     val sentence = trainSentence(name, from, to, train).let { if (train == null && status != null) "$it $status." else it }
     Row(
         modifier
+            .routeShared(RoutePart.Container)
             .fillMaxWidth()
             .heightIn(min = MinSize.savedRouteRow)
+            .tapTarget(Shapes.card)
             .clip(Shapes.card)
             .background(colors.surface)
             .pressable(onClick, longPress)
@@ -128,7 +132,7 @@ fun SavedRouteRow(
         Spacer(Modifier.size(Spacing.s12))
         val names: @Composable () -> Unit = {
             if (name != null) Text(name, type.caption.copy(fontWeight = type.meta.fontWeight), color = colors.textSecondary)
-            Text(routeText(from, to), type.routeNameSmall)
+            Text(routeText(from, to), type.routeNameSmall, modifier = Modifier.routeShared(RoutePart.RouteText))
         }
         val trainLine: @Composable () -> Unit = {
             if (train != null) {
