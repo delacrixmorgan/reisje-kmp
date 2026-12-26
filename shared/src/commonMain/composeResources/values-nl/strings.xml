@@ -71,6 +71,7 @@
     <string name="undo_deleted">%1$s verwijderd</string>
     <string name="dialog_delete_title">%1$s verwijderen?</string>
     <string name="dialog_delete_body">%1$s verdwijnt uit je lijst, en widgets die hem tonen vragen om een andere route. Je kunt dit nog een paar seconden ongedaan maken.</string>
+    <string name="dialog_delete_body_web">%1$s verdwijnt uit je lijst. Je kunt dit nog een paar seconden ongedaan maken.</string>
 
     <!-- Day buttons -->
     <string name="day_short_mon">M</string>
@@ -117,7 +118,6 @@
     <string name="updated_at">Bijgewerkt %1$s</string>
     <string name="on_top_range">Bovenaan %1$s–%2$s</string>
     <string name="on_top_all_day">Vandaag bovenaan</string>
-    <string name="action_show_fewer_trains">Minder treinen tonen</string>
     <string name="later_failed">Latere treinen laden lukte niet.</string>
     <string name="later_none">Geen latere directe treinen gevonden.</string>
     <string name="a11y_refresh">Vernieuwen</string>
@@ -148,11 +148,14 @@
 
     <!-- Bewerken -->
     <string name="title_edit_favourites">Favorieten wijzigen</string>
-    <string name="edit_mode_intro">Sleep om de volgorde te wijzigen. De bovenste krijgt de grote aftelling, tenzij een andere nu “bovenaan”-uren heeft.</string>
-    <string name="edit_mode_hint">Tik op een route om de stations, naam, kleur of “bovenaan”-uren te wijzigen.</string>
-    <string name="cd_delete_named">%1$s verwijderen</string>
+    <string name="edit_mode_intro">De bovenste heeft de grote aftelling, tenzij een andere nu “bovenaan”-uren heeft. Sleep de andere om de volgorde te wijzigen.</string>
+    <string name="edit_mode_intro_web">De bovenste heeft de grote aftelling, tenzij een andere nu “bovenaan”-uren heeft. Sleep de andere aan de greep om de volgorde te wijzigen, of druk op de greep om ze omhoog of omlaag te zetten.</string>
+    <string name="action_make_big_countdown">Maak grote aftelling</string>
+    <string name="edit_mode_hint">Tik op een route om de stations, naam, kleur of “bovenaan”-uren te wijzigen. Veeg naar links om de route te verwijderen.</string>
+    <string name="edit_mode_hint_web">Open een route om de stations, naam, kleur of “bovenaan”-uren te wijzigen.</string>
     <string name="a11y_move_up">Omhoog</string>
     <string name="a11y_move_down">Omlaag</string>
+    <string name="a11y_reorder">%1$s verplaatsen, plaats %2$d van %3$d</string>
     <string name="a11y_increase">Later</string>
     <string name="a11y_decrease">Eerder</string>
     <string name="a11y_more_actions">Meer acties</string>
@@ -165,6 +168,8 @@
     <string name="empty_home_tip_colours">Bewaar zoveel routes als je wilt. Elke route krijgt een eigen kleur.</string>
     <string name="empty_home_tip_way_back">Zet de terugweg aan, dan wordt de terugreis ook bewaard.</string>
     <string name="empty_home_tip_widget">Elke route kan als widget op je beginscherm staan.</string>
+    <string name="empty_home_tip_in_browser">Je routes worden in deze browser bewaard. Wis je de browsergegevens, dan zijn ze weg.</string>
+    <string name="empty_home_tip_expires">Deze browser kan je routes wissen als je Reisje een week niet opent. Zet Reisje op je beginscherm of in het Dock voordat je ze toevoegt, dan blijven ze.</string>
 
     <!-- Eerste start: Welkom -->
     <string name="welcome_title">Je volgende trein, in één oogopslag.</string>
@@ -180,6 +185,7 @@
     <string name="action_use_my_location">Gebruik mijn locatie</string>
     <string name="action_pick_stations_myself">Ik kies zelf stations</string>
     <string name="nearest_permission_next">Je telefoon vraagt hierna om toestemming.</string>
+    <string name="nearest_permission_next_web">Je browser vraagt hierna om toestemming.</string>
     <string name="nearest_sample_label">%1$s · %2$d m</string>
     <string name="a11y_step_of">Stap %1$d van %2$d</string>
     <!-- Add a widget (05a–05d) -->
@@ -218,4 +224,84 @@
     <string name="widget_route_intro">Welke route moet deze widget tonen?</string>
     <string name="widget_route_empty">Voeg eerst een route toe in Reisje.</string>
     <string name="action_open_reisje">Open Reisje</string>
+
+    <!-- Instellingen (rechtsboven op het beginscherm) -->
+    <string name="title_settings">Instellingen</string>
+    <string name="settings_language">Taal</string>
+    <string name="language_english">English</string>
+    <string name="language_dutch">Nederlands</string>
+    <string name="settings_theme">Thema</string>
+    <string name="theme_auto">Automatisch</string>
+    <string name="theme_light">Licht</string>
+    <string name="theme_dark">Donker</string>
+    <string name="settings_app_info">App-info</string>
+    <string name="storage_title">Waar je routes staan</string>
+    <string name="storage_body_in_browser">In deze browser, alleen op dit apparaat. Ze verdwijnen als je de gegevens van de browser of van deze site wist.</string>
+    <string name="storage_body_expires">In deze browser, alleen op dit apparaat. Die kan ze wissen als je Reisje een week niet opent.\n\nZe blijven als je Reisje vanaf je beginscherm of Dock gebruikt: open het deelmenu en kies Zet op beginscherm, of op een Mac Voeg toe aan Dock. Reisje begint daar leeg, dus voeg je routes opnieuw toe.</string>
+    <string name="info_developer">Ontwikkelaar</string>
+    <string name="info_source_code">Broncode</string>
+    <string name="settings_privacy_policy">Privacybeleid</string>
+    <string name="settings_send_feedback">Feedback sturen</string>
+    <string name="settings_rate_us">Beoordeel ons</string>
+    <string name="settings_reset">App resetten</string>
+    <string name="reset_title">Reisje resetten?</string>
+    <string name="reset_body_android">Dit verwijdert je routes, instellingen en bewaarde treintijden, en haalt de widgets van Reisje van je beginscherm. Je kunt dit niet ongedaan maken.</string>
+    <!-- Op iOS kan een app zijn eigen widgets niet verwijderen -->
+    <string name="reset_body_ios">Dit verwijdert je routes, instellingen en bewaarde treintijden. Je kunt dit niet ongedaan maken. Op iOS kan Reisje zijn eigen widgets niet verwijderen, dus haal die zelf weg.</string>
+    <string name="reset_body_web">Dit verwijdert je routes, instellingen en bewaarde treintijden uit deze browser. Je kunt dit niet ongedaan maken.</string>
+    <string name="action_reset">Resetten</string>
+    <string name="action_cancel">Annuleren</string>
+    <string name="settings_version">%1$s v%2$s (%3$s)</string>
+    <string name="link_failed_title">Openen is niet gelukt</string>
+    <string name="link_failed_body">Je telefoon heeft geen app die dit opent. Dit is het adres:</string>
+    <string name="link_failed_body_web">Je browser heeft dit niet geopend. Dit is het adres:</string>
+    <string name="rate_not_in_store_title">Nog niet in de store</string>
+    <string name="rate_not_in_store_body">Zodra Reisje in de store staat, kun je de app hier beoordelen.</string>
+
+    <!-- Instellingen › Begrippen -->
+    <string name="title_glossary">Begrippen</string>
+    <string name="glossary_intro">Het label achter de reistijd is het soort trein. De meeste treinen in Nederland zijn een van deze twee.</string>
+    <string name="glossary_sprinter">Sprinter</string>
+    <string name="glossary_sprinter_body">Stopt onderweg op alle of bijna alle stations. Voor korte ritten, en voor kleinere stations waar geen Intercity stopt.</string>
+    <string name="glossary_intercity">Intercity</string>
+    <string name="glossary_intercity_body">Stopt alleen op de grotere stations en is daardoor sneller over dezelfde afstand. Voor langere ritten tussen steden.</string>
+    <string name="glossary_which_title">Welke neem je?</string>
+    <string name="glossary_which_body">Een Intercity die later vertrekt, kan toch eerder aankomen. Reisje zet ze op vertrektijd; open een route om de aankomsttijden te vergelijken.</string>
+    <string name="glossary_other_title">Andere labels</string>
+    <string name="glossary_other_body">Sommige treinen hebben een ander label. Reisje toont het zoals NS het doorgeeft.</string>
+
+    <!-- Instellingen › Werkwijze -->
+    <string name="title_methodology">Werkwijze</string>
+    <string name="method_source_title">Waar de tijden vandaan komen</string>
+    <string name="method_source_body">Alle tijden in Reisje komen van NS (Nederlandse Spoorwegen): de dienstregeling, plus actuele wijzigingen.</string>
+    <string name="method_ns_portal">NS API-portaal</string>
+    <string name="method_api_title">Welke API wordt gebruikt</string>
+    <string name="method_api_body">De Reisinformatie-API van NS. Reisje vraagt twee dingen op:</string>
+    <string name="method_api_trips">Reizen tussen je twee stations, met geplande en actuele tijden</string>
+    <string name="method_api_stations">De lijst met stations waarin je zoekt</string>
+    <string name="method_server_body">Dat gaat via de eigen server van Reisje. Die bewaart een antwoord kort om het te delen: reizen 30 seconden, stations een dag.</string>
+    <string name="method_countdown_title">Hoe het aftellen werkt</string>
+    <string name="method_countdown_body">De minuten tellen af naar de actuele vertrektijd, of naar de dienstregeling als die er niet is. Ze zijn naar beneden afgerond, zodat je nooit minder tijd hebt dan er staat.</string>
+    <string name="method_refresh_body">Zolang de app open is, worden de tijden elke minuut ververst. Lukt dat niet, dan houd je de laatst bekende tijden, met het label Geschat.</string>
+    <string name="method_left_out_title">Wat je niet ziet</string>
+    <string name="method_left_out_body">Reizen met een overstap en treinen die niet rijden. De volgende trein die wel rijdt, schuift dan op.</string>
+
+    <!-- Instellingen › App-info › Stijlgids -->
+    <string name="title_style_guide">Stijlgids</string>
+    <string name="style_intro">De kleuren, letters en onderdelen waaruit Reisje bestaat, in het thema dat je nu gebruikt.</string>
+    <string name="style_favourite_colours">Favorietkleuren</string>
+    <string name="style_favourite_colours_body">Elke kleur hoort bij een route, op de kaart en in de widget.</string>
+    <string name="style_favourite_colours_body_web">Elke kleur hoort bij een route.</string>
+    <string name="style_action_colour">Actiekleur</string>
+    <string name="style_action_colour_body">Geel betekent dat je iets kunt doen.</string>
+    <string name="style_theme_colours">Themakleuren</string>
+    <string name="style_theme_colours_body">Deze verschillen tussen licht en donker.</string>
+    <string name="style_type">Letters</string>
+    <string name="style_type_body">Figtree, met cijfers van gelijke breedte zodat tijden recht onder elkaar staan. Rechts staan grootte en gewicht.</string>
+    <string name="style_icons">Iconen</string>
+    <string name="style_buttons">Knoppen</string>
+    <string name="style_labels">Labels</string>
+    <string name="style_labels_body">Alle treinsoorten zien er hetzelfde uit. Een geel label gaat over de route of de tijden.</string>
+    <string name="style_cards">Kaarten</string>
+    <string name="style_cards_body">De aftelling is altijd het grootst en staat altijd rechts.</string>
 </resources>

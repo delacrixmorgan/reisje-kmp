@@ -13,6 +13,7 @@ import com.dontsaybojio.reisje.testing.trip
 import com.dontsaybojio.reisje.testing.tripsOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -209,7 +210,7 @@ class DepartureRepositoryTest {
         val later = repo().later(route, after = ams("2026-12-21T08:29"))
         assertEquals(listOf(ams("2026-12-21T08:44")), later.map { it.departure })
         assertEquals(ams("2026-12-21T08:29"), api.tripsCalls.single().dateTime)
-        assertTrue(store.files.isEmpty(), "later trains aren't cached")
+        assertTrue(store.files.isEmpty(), "a page that follows on from nothing isn't cached")
     }
 
     @Test
@@ -228,5 +229,223 @@ class DepartureRepositoryTest {
 
         val first = repo().observe(route).first()
         assertEquals(listOf(ams("2026-12-21T08:19")), first.departures.map { it.departure })
+    }
+
+    private suspend fun DepartureRepository.times() = cached(route).departures.map { it.departure }
+
+    @Test
+    fun laterTrainsAreKeptForOfflineAndSurviveARestart() = runTest {
+        api.tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19"), trip("2026-12-21T08:29")))
+        api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:29"), trip("2026-12-21T08:44"), trip("2026-12-21T08:59")))
+        val repo = repo()
+        repo.refresh(route)
+        repo.later(route, after = ams("2026-12-21T08:29"))
+        val all = listOf("08:19", "08:29", "08:44", "08:59").map { ams("2026-12-21T$it") }
+        assertEquals(all, repo.times())
+        assertEquals(all, repo().times(), "from the file")
+        assertEquals(start, repo.cached(route).fetchedAt)
+
+        // Offline at 08:40: both first-page trains have left, and there's still a countdown.
+        api.tripsResults.clear()
+        api.tripsResults += Result.failure(IOException("offline"))
+        after(28.minutes)
+        val offline = repo.refresh(route)
+        assertEquals(FetchError.Offline, offline.error)
+        val countdown = assertIs<CountdownState.Trains>(Countdown.state(offline.departures, start + 28.minutes))
+        assertEquals(ams("2026-12-21T08:44"), countdown.trains.first().departure.departure)
+    }
+
+    @Test
+    fun aNewFirstPageReplacesWhatItCoversAndNeverBringsBackACancelledTrain() = runTest {
+        api.tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19")))
+        api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:29"), trip("2026-12-21T08:44"), trip("2026-12-21T08:59")))
+        val repo = repo()
+        repo.refresh(route)
+        repo.later(route, after = ams("2026-12-21T08:19"))
+
+        // The 08:29 is now late, and the last one in NS's answer, the 08:44, is cancelled.
+        api.tripsResults.clear()
+        api.tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19"), trip("2026-12-21T08:29", delayMinutes = 2), trip("2026-12-21T08:44", cancelled = true)))
+        repo.refresh(route)
+        assertEquals(listOf("08:19", "08:31", "08:59").map { ams("2026-12-21T$it") }, repo.times())
+
+        // An answer without any trips leaves nothing.
+        api.tripsResults.clear()
+        api.tripsResults += Result.success(tripsOf())
+        assertTrue(repo.refresh(route).departures.isEmpty())
+    }
+
+    @Test
+    fun aPageThatDoesNotFollowOnIsNotKept() = runTest {
+        api.tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19")))
+        api.laterResult = Result.success(tripsOf(trip("2026-12-22T08:04")))
+        val repo = repo()
+        repo.refresh(route)
+        assertEquals(1, repo.later(route, after = ams("2026-12-22T07:59")).size)
+        assertEquals(listOf(ams("2026-12-21T08:19")), repo.times(), "or everything between would look like no trains")
+    }
+
+    @Test
+    fun aSecondPageRenewsTheTrainsItCovers() = runTest {
+        api.tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19")))
+        api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:29"), trip("2026-12-21T08:44")))
+        val repo = repo()
+        repo.refresh(route)
+        repo.later(route, after = ams("2026-12-21T08:19"))
+        api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:29", cancelled = true), trip("2026-12-21T08:44", delayMinutes = 5)))
+        repo.later(route, after = ams("2026-12-21T08:19"))
+        assertEquals(listOf("08:19", "08:49").map { ams("2026-12-21T$it") }, repo.times())
+    }
+
+    private fun laterCalls() = api.tripsCalls.count { it.dateTime != null }
+
+    @Test
+    fun fetchesAheadOnlyWhenTrainsRunOutSoonAndAtMostEveryTenMinutes() = runTest {
+        api.tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19"), trip("2026-12-21T08:29")))
+        api.laterResult = Result.failure(IOException("offline"))
+        val repo = repo()
+        repo.fetchAhead(route)
+        assertEquals(0, api.tripsCalls.size, "nothing known yet")
+
+        repo.refresh(route)
+        repo.fetchAhead(route)
+        assertEquals(1, laterCalls())
+        assertEquals(ams("2026-12-21T08:29"), api.tripsCalls.last().dateTime)
+        assertNull(repo.cached(route).error, "a failed second page isn't an error on screen")
+
+        after(5.minutes)
+        repo.refresh(route)
+        repo.fetchAhead(route)
+        assertEquals(1, laterCalls(), "not again within 10 minutes, though it failed")
+
+        after(5.minutes)
+        repo.fetchAhead(route)
+        assertEquals(1, laterCalls(), "the first page is 5 minutes old")
+        api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:44"), trip("2026-12-21T09:14")))
+        repo.refresh(route)
+        repo.fetchAhead(route)
+        assertEquals(2, laterCalls())
+
+        after(10.minutes) // 08:32, known until 09:14 (42 minutes): it asks again, from NS's last first page.
+        repo.refresh(route)
+        repo.fetchAhead(route)
+        assertEquals(3, laterCalls())
+        assertEquals(ams("2026-12-21T08:29"), api.tripsCalls.last().dateTime)
+    }
+
+    @Test
+    fun doesNotFetchAheadWithEnoughTrains() = runTest {
+        api.tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19"), trip("2026-12-21T08:57")))
+        val repo = repo()
+        repo.refresh(route)
+        repo.fetchAhead(route)
+        assertEquals(0, laterCalls())
+    }
+
+    @Test
+    fun aClockMovedBackDoesNotStopTheRefreshes() = runTest {
+        api.tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19")))
+        val clock = VirtualClock(start, testScheduler)
+        val repo = DepartureRepository(api, store, clock, backgroundScope, { "en" })
+        val job = observeIn(repo, mutableListOf())
+        runCurrent()
+        job.cancel()
+        runCurrent()
+
+        clock.changed = (-60).minutes
+        observeIn(repo, mutableListOf())
+        runCurrent()
+        assertEquals(2, api.tripsCalls.size, "a fetch from the future isn't fresh")
+        after(60.seconds)
+        assertEquals(3, api.tripsCalls.size, "and it's back to once a minute")
+
+        // The same after a failure, and with the times from the file.
+        api.tripsResults.clear()
+        api.tripsResults += Result.failure(IOException("offline"))
+        after(60.seconds)
+        assertEquals(4, api.tripsCalls.size)
+        clock.changed = (-120).minutes
+        after(15.seconds)
+        val calls = api.tripsCalls.size
+        assertTrue(calls in 5..6, "$calls: the back-off doesn't wait an hour")
+        observeIn(DepartureRepository(api, store, clock, backgroundScope, { "en" }), mutableListOf())
+        runCurrent()
+        assertEquals(calls + 1, api.tripsCalls.size)
+    }
+
+    /** A repository that is woken up (a browser tab that's looked at again) by the returned flow. */
+    private fun TestScope.wakingRepo(): Pair<DepartureRepository, MutableSharedFlow<Unit>> {
+        val wakeUps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        return DepartureRepository(api, store, VirtualClock(start, testScheduler), backgroundScope, { "en" }, wakeUps = wakeUps) to wakeUps
+    }
+
+    @Test
+    fun wakingUpFetchesUnlessTheTrainsAreFresh() = runTest {
+        api.tripsResults += Result.success(tripsOf(trip("2026-12-21T08:19")))
+        val (repo, wakeUps) = wakingRepo()
+        observeIn(repo, mutableListOf())
+        runCurrent()
+
+        after(29.seconds)
+        wakeUps.emit(Unit)
+        runCurrent()
+        assertEquals(1, api.tripsCalls.size, "younger than 30 s")
+        after(11.seconds)
+        wakeUps.emit(Unit)
+        runCurrent()
+        assertEquals(2, api.tripsCalls.size)
+        after(59.seconds)
+        assertEquals(2, api.tripsCalls.size)
+        after(1.seconds)
+        assertEquals(3, api.tripsCalls.size, "then once a minute again")
+    }
+
+    @Test
+    fun wakingUpEndsTheBackOffAfterNoConnection() = runTest {
+        api.tripsResults += Result.failure(IOException("offline"))
+        val (repo, wakeUps) = wakingRepo()
+        val screen = observeIn(repo, mutableListOf())
+        runCurrent()
+        after(5.minutes)
+        val failed = api.tripsCalls.size
+        after(1.seconds)
+        assertEquals(failed, api.tripsCalls.size, "waiting for the back-off")
+        wakeUps.emit(Unit)
+        runCurrent()
+        assertEquals(failed + 1, api.tripsCalls.size)
+
+        // Also when the hidden screen had stopped, and starts again just after waking up.
+        screen.cancel()
+        after(20.seconds)
+        wakeUps.emit(Unit)
+        runCurrent()
+        assertEquals(failed + 1, api.tripsCalls.size, "nothing is looking")
+        observeIn(repo, mutableListOf())
+        runCurrent()
+        assertEquals(failed + 2, api.tripsCalls.size)
+    }
+
+    @Test
+    fun wakingUpLeavesAFailingServerItsBackOff() = runTest {
+        api.tripsResults += Result.failure(IllegalStateException("not an answer"))
+        val (repo, wakeUps) = wakingRepo()
+        observeIn(repo, mutableListOf())
+        runCurrent()
+        after(14.seconds)
+        wakeUps.emit(Unit)
+        runCurrent()
+        assertEquals(1, api.tripsCalls.size)
+        after(1.seconds)
+        assertEquals(2, api.tripsCalls.size)
+    }
+
+    @Test
+    fun deletesOnlyDepartureFilesNoFavouriteUses() = runTest {
+        val names = listOf("departures-ZD-ASD.json", "departures-ASD-ZD.json", "departures-ZD-HLM.json", "stations.json", "favourites.json", "widget-snapshot.json")
+        names.forEach { store.files[it] = "{}" }
+        repo().deleteUnused(emptyList())
+        assertEquals(names.toSet(), store.files.keys, "an empty list may be one that couldn't be read")
+        repo().deleteUnused(listOf(route))
+        assertEquals(names.toSet() - "departures-ZD-HLM.json", store.files.keys, "the way back stays")
     }
 }

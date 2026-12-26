@@ -96,6 +96,34 @@ final class SpikeUITests: XCTestCase {
         XCTAssertLessThan(seconds, 60, "launch to saved favourite took \(Int(seconds)) s")
     }
 
+    /// Settings › Reset app: Cancel keeps everything; Reset goes back to Welcome, also after a restart.
+    func testResetApp() {
+        useSampleFavourites()
+        XCTAssertTrue(element("Also saved").waitForExistence(timeout: 10))
+        exact("Settings").tap()
+        XCTAssertTrue(exact("Reset app").waitForExistence(timeout: 5))
+        app.swipeUp()
+        exact("Reset app").tap()
+        XCTAssertTrue(exact("Cancel").waitForExistence(timeout: 5))
+        attachScreenshot("reset-app")
+        exact("Cancel").tap()
+        XCTAssertTrue(exact("Cancel").waitForNonExistence(timeout: 5))
+
+        exact("Reset app").tap()
+        XCTAssertTrue(exact("Reset").waitForExistence(timeout: 5))
+        exact("Reset").tap()
+        XCTAssertTrue(exact("Get started").waitForExistence(timeout: 10))
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(exact("Get started").waitForExistence(timeout: 10), "like a new install")
+        exact("Get started").tap()
+        XCTAssertTrue(exact("Skip").waitForExistence(timeout: 5))
+        exact("Skip").tap()
+        XCTAssertTrue(element("No routes yet").waitForExistence(timeout: 5), "the routes are gone")
+    }
+
     /// Compose merges a clickable row's texts into one element, so match on "label contains".
     private func element(_ text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -189,7 +217,7 @@ final class SpikeUITests: XCTestCase {
         XCTAssertTrue(element("Amsterdam C. to Zaandam").exists, "the way back was saved too")
         attachScreenshot("home-after-save")
 
-        // Edit mode: the top one has the big countdown; drag the way back above it.
+        // Edit mode: the big countdown is pinned at the top, so dragging the way back above it does nothing.
         exact("Edit").tap()
         XCTAssertTrue(element("Edit favourites").waitForExistence(timeout: 5))
         XCTAssertTrue(element("Big countdown").exists)
@@ -199,7 +227,14 @@ final class SpikeUITests: XCTestCase {
         // The handle sits just left of the row's tappable middle.
         let handle = back.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -24, dy: 0))
         handle.press(forDuration: 0.1, thenDragTo: handle.withOffset(CGVector(dx: 0, dy: -(back.frame.height + 30))))
-        XCTAssertTrue(element("Amsterdam C. → Zaandam, Big countdown").waitForExistence(timeout: 5), "dragged to the top")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(element("To work, Zaandam → Amsterdam C., Big countdown").exists, "still pinned")
+        XCTAssertLessThan(work.frame.minY, back.frame.minY)
+
+        // "Make big countdown" puts it at the top instead.
+        exact("Make big countdown, Amsterdam C. → Zaandam").tap()
+        XCTAssertTrue(element("Amsterdam C. → Zaandam, Big countdown").waitForExistence(timeout: 5), "chosen as the big countdown")
+        Thread.sleep(forTimeInterval: 1)
         XCTAssertLessThan(back.frame.minY, work.frame.minY)
         attachScreenshot("edit-mode-reordered")
 
@@ -214,12 +249,23 @@ final class SpikeUITests: XCTestCase {
         element("Save changes").tap()
         XCTAssertTrue(element("Home, Amsterdam C. → Zaandam").waitForExistence(timeout: 5))
 
-        // Delete with the round button: dialog, then Undo.
-        element("Delete To work").tap()
+        // Delete from Edit favourite: dialog, then back here with Undo. The rows have no delete button.
+        XCTAssertFalse(element("Delete To work").exists)
+        element("To work, Zaandam").tap()
+        XCTAssertTrue(exact("Delete favourite").waitForExistence(timeout: 5))
+        exact("Delete favourite").tap()
         XCTAssertTrue(element("Keep it").waitForExistence(timeout: 5))
         attachScreenshot("delete-dialog")
         exact("Delete").tap()
         XCTAssertTrue(element("To work deleted").waitForExistence(timeout: 5))
+        XCTAssertFalse(element("To work, Zaandam").exists)
+        exact("Undo").tap()
+        XCTAssertTrue(element("To work, Zaandam").waitForExistence(timeout: 5))
+
+        // Swipe the route left: deleted at once, with Undo.
+        element("To work, Zaandam").swipeLeft()
+        XCTAssertTrue(element("To work deleted").waitForExistence(timeout: 5))
+        XCTAssertFalse(element("Keep it").exists, "a swipe doesn't ask")
         XCTAssertFalse(element("To work, Zaandam").exists)
         exact("Undo").tap()
         XCTAssertTrue(element("To work, Zaandam").waitForExistence(timeout: 5))
@@ -230,6 +276,117 @@ final class SpikeUITests: XCTestCase {
         XCTAssertTrue(element("Also saved").waitForExistence(timeout: 20))
         XCTAssertTrue(element("Home").exists && element("To work").exists)
         attachScreenshot("home-after-restart")
+    }
+
+    /// Bottom dialogs close when dragged down; a short drag springs back, and the time wheels keep their own drags.
+    func testDragBottomDialogDown() {
+        useSampleFavourites()
+        exact("Edit").tap()
+        XCTAssertTrue(element("Edit favourites").waitForExistence(timeout: 5))
+        element("To work, Zaandam").tap()
+        XCTAssertTrue(exact("Delete favourite").waitForExistence(timeout: 5))
+
+        exact("Delete favourite").tap()
+        let title = element("Delete To work?")
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        settle()
+        let restingY = title.frame.minY
+        dragSlowly(title, by: 60)
+        settle()
+        XCTAssertTrue(title.exists, "a short drag springs back")
+        XCTAssertEqual(title.frame.minY, restingY, accuracy: 1)
+        dragSlowly(title, by: 260)
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "a long drag closes it")
+        XCTAssertTrue(exact("Delete favourite").exists, "nothing was deleted")
+
+        // It opens in place again after a drag, and a flick closes it too.
+        exact("Delete favourite").tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        settle()
+        XCTAssertEqual(title.frame.minY, restingY, accuracy: 1)
+        attachScreenshot("delete-dialog-reopened")
+        // Not `title.swipeDown`: that stays inside the title, too short for a flick. 80 is too short to close it by distance.
+        let grip = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: 1200, thenHoldForDuration: 0)
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "a flick closes it")
+
+        if !element("Start time").exists { element("Put on top at set times").tap() }
+        XCTAssertTrue(element("Start time").waitForExistence(timeout: 5))
+        element("Start time").tap()
+        let done = exact("Done")
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        settle()
+        exact("Hours").swipeDown()
+        settle()
+        XCTAssertTrue(done.exists, "a drag on a wheel turns it")
+        attachScreenshot("time-dialog")
+        dragSlowly(exact("Hours"), at: CGVector(dx: -0.4, dy: 0.2), by: 300)
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5), "a drag beside the wheels closes it")
+    }
+
+    /// Drags down without a flick: holds still before letting go.
+    private func dragSlowly(_ element: XCUIElement, at offset: CGVector = CGVector(dx: 0.5, dy: 0.5), by dy: CGFloat) {
+        let start = element.coordinate(withNormalizedOffset: offset)
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
+    /// Edit mode on the sample favourites, without live data: the big countdown is pinned, another route
+    /// can take its place, the rest reorder, and a swipe deletes with Undo.
+    func testEditModeBigCountdown() {
+        useSampleFavourites()
+        exact("Edit").tap()
+        XCTAssertTrue(element("Edit favourites").waitForExistence(timeout: 5))
+        let work = element("To work, Zaandam")
+        let home = element("Home, Amsterdam C.")
+        let airport = element("Airport, Zaandam")
+        XCTAssertTrue(element("To work, Zaandam → Amsterdam C., Big countdown").exists)
+        XCTAssertFalse(exact("Make big countdown, To work").exists, "it already is")
+        attachScreenshot("edit-mode")
+
+        // The pinned row can't be dragged, by its pin or by touch and hold.
+        drag(work, by: 260)
+        work.press(forDuration: 0.8, thenDragTo: airport)
+        settle()
+        XCTAssertLessThan(work.frame.minY, home.frame.minY)
+        XCTAssertLessThan(home.frame.minY, airport.frame.minY)
+
+        // The others swap with each other, but never go above it.
+        drag(airport, by: -400)
+        settle()
+        XCTAssertLessThan(work.frame.minY, airport.frame.minY)
+        XCTAssertLessThan(airport.frame.minY, home.frame.minY)
+
+        exact("Make big countdown, Home").tap()
+        XCTAssertTrue(element("Home, Amsterdam C. → Zaandam, Big countdown").waitForExistence(timeout: 5))
+        settle()
+        XCTAssertLessThan(home.frame.minY, work.frame.minY)
+        XCTAssertLessThan(work.frame.minY, airport.frame.minY)
+        XCTAssertTrue(exact("Make big countdown, To work").exists)
+        attachScreenshot("edit-mode-home-pinned")
+
+        // A short swipe springs back; a full one deletes, on the pinned row too. Undo puts it back on top.
+        let start = home.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.3))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -50, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        settle()
+        XCTAssertTrue(home.exists)
+        home.swipeLeft()
+        XCTAssertTrue(element("Home deleted").waitForExistence(timeout: 5))
+        XCTAssertFalse(home.exists)
+        XCTAssertTrue(element("To work, Zaandam → Amsterdam C., Big countdown").exists, "the next one takes over")
+        attachScreenshot("edit-mode-swiped")
+        exact("Undo").tap()
+        XCTAssertTrue(element("Home, Amsterdam C. → Zaandam, Big countdown").waitForExistence(timeout: 5))
+    }
+
+    /// Drags an Edit mode row by its handle, which sits just left of the row's tappable middle.
+    private func drag(_ row: XCUIElement, by dy: CGFloat) {
+        let handle = row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -24, dy: 0))
+        handle.press(forDuration: 0.1, thenDragTo: handle.withOffset(CGVector(dx: 0, dy: dy)))
+    }
+
+    /// Waits for rows to slide into place.
+    private func settle() {
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// Phase 3: Home shows live times; the main card opens Route; later trains, Reverse and back work.
@@ -245,7 +402,7 @@ final class SpikeUITests: XCTestCase {
         attachScreenshot("route")
 
         element("Show later trains").tap()
-        XCTAssertTrue(element("Show fewer trains").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Show later trains").waitForExistence(timeout: 10), "the button keeps its label")
         attachScreenshot("route-later")
 
         element("Reverse direction").tap()

@@ -3,9 +3,12 @@ package com.dontsaybojio.reisje.android.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import androidx.core.net.toUri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -63,6 +66,7 @@ import com.dontsaybojio.reisje.ui.theme.LightColors
 import com.dontsaybojio.reisje.ui.theme.widgetColors
 import com.dontsaybojio.reisje.ui.ui
 import kotlinx.datetime.toLocalDateTime
+import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -87,10 +91,19 @@ class RouteWidget : GlanceAppWidget() {
             // only recomposes, so a clock read here would go stale.
             val prefs = currentState<Preferences>()
             val now = prefs[RouteWidgets.TickKey]?.let(Instant::fromEpochMilliseconds) ?: Clock.System.now()
-            val view = RouteWidgets.view(RouteWidgets.readSnapshot(context), prefs[RouteWidgets.FavouriteKey], now + WidgetTicker.LEAD)
-            WidgetBody(view, appWidgetId)
+            val snapshot = RouteWidgets.readSnapshot(context)
+            val view = RouteWidgets.view(snapshot, prefs[RouteWidgets.FavouriteKey], now + WidgetTicker.LEAD)
+            val localized = remember(snapshot?.language) { context.inLanguage(snapshot?.language) }
+            CompositionLocalProvider(LocalContext provides localized) { WidgetBody(view, appWidgetId) }
         }
     }
+}
+
+/** This context with its strings in [language] ("nl", "en"), as picked in the app's Settings; null leaves the phone's. */
+private fun Context.inLanguage(language: String?): Context {
+    language ?: return this
+    // Only the locale is set (0 is "no font scale of its own"), so everything else still follows the phone.
+    return createConfigurationContext(Configuration().apply { fontScale = 0f; setLocale(Locale.forLanguageTag(language)) })
 }
 
 class SmallRouteWidgetReceiver : RouteWidgetReceiver()
@@ -155,6 +168,9 @@ private fun WidgetBody(view: WidgetView, appWidgetId: Int) {
 
 private val MEDIUM_MIN_WIDTH = 250.dp
 
+/** From here the medium layout has room for a bigger number. */
+private val TALL_MIN_HEIGHT = 190.dp
+
 /** A route opens its Route screen; a deleted one opens this widget's settings; otherwise the app. */
 private fun tapAction(context: Context, view: WidgetView, appWidgetId: Int): Action {
     val intent = when (view) {
@@ -201,36 +217,52 @@ private fun SmallLayout(route: WidgetSnapshot.Route, content: WidgetContent, c: 
 private fun MediumLayout(route: WidgetSnapshot.Route, content: WidgetContent, c: GlanceColors) {
     val size = LocalSize.current
     // 134 of 364 in the design: the left column takes about 40% of the inner width.
-    val left = ((size.width - 32.dp - 12.dp) * 0.4f)
-    Row(GlanceModifier.fillMaxSize().padding(16.dp)) {
-        Column(GlanceModifier.width(left).fillMaxHeight()) {
+    val inner = size.width - 32.dp - 12.dp
+    val left = inner * 0.4f
+    // The system font has no tabular figures: a fixed column for the times keeps the chips aligned.
+    val fontScale = LocalContext.current.resources.configuration.fontScale
+    val timeWidth = 46.dp * fontScale
+    // A narrow panel drops the chip, as on iOS, so the minutes always fit.
+    val showChip = inner * 0.6f - 28.dp >= 154.dp * fontScale
+    // Launchers often make it taller than the design's 170: the number grows into the extra height.
+    val big = if (size.height >= TALL_MIN_HEIGHT) 68.sp else 52.sp
+    Row(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        // The number's box has empty space under its baseline; less padding there puts the digits
+        // level with the panel's bottom edge.
+        val bottom = if (content is WidgetContent.Trains) (16.dp - (countdownSize(content.next.minutesLeft, big).value * 0.27f).dp).coerceAtLeast(0.dp) else 16.dp
+        Column(GlanceModifier.width(left).fillMaxHeight().padding(top = 16.dp, bottom = bottom)) {
             RouteLines(route, c)
-            Spacer(GlanceModifier.defaultWeight())
             when (content) {
                 is WidgetContent.Trains -> {
-                    Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalAlignment = Alignment.Bottom) {
-                        CountdownNumber(content.next.minutesLeft, c)
-                    }
+                    Spacer(GlanceModifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) { TimeAndChip(content.next, c) }
+                    Spacer(GlanceModifier.defaultWeight())
+                    Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalAlignment = Alignment.Bottom) {
+                        CountdownNumber(content.next.minutesLeft, c, big)
+                    }
                 }
-                else -> Message(content, c)
+                else -> {
+                    Spacer(GlanceModifier.defaultWeight())
+                    Message(content, c)
+                }
             }
         }
         val later = (content as? WidgetContent.Trains)?.later.orEmpty()
         if (later.isNotEmpty()) {
             Spacer(GlanceModifier.width(12.dp))
-            Column(
-                GlanceModifier.defaultWeight().fillMaxHeight().background(c.panel).cornerRadius(16.dp).padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                later.forEachIndexed { i, train ->
-                    if (i > 0) Spacer(GlanceModifier.height(10.dp))
-                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(time(train), style = TextStyle(color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-                        Spacer(GlanceModifier.width(8.dp))
-                        Chip(train.trainType, c)
-                        Spacer(GlanceModifier.defaultWeight())
-                        Text(minutesText(LocalContext.current, train.minutesLeft), style = TextStyle(color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            Box(GlanceModifier.defaultWeight().fillMaxHeight().padding(vertical = 16.dp)) {
+                Column(GlanceModifier.fillMaxSize().background(c.panel).cornerRadius(16.dp).padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    later.forEach { train ->
+                        // Equal shares of the panel's height, so the rows fill it at any size.
+                        Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(time(train), style = TextStyle(color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium), maxLines = 1, modifier = GlanceModifier.width(timeWidth))
+                            if (showChip) {
+                                Spacer(GlanceModifier.width(6.dp))
+                                Chip(train.trainType, c)
+                            }
+                            Spacer(GlanceModifier.defaultWeight())
+                            Text(minutesText(LocalContext.current, train.minutesLeft), style = TextStyle(color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                        }
                     }
                 }
             }
@@ -247,13 +279,13 @@ private fun RouteLines(route: WidgetSnapshot.Route, c: GlanceColors) {
 
 /** "2 min", "1 h 5 min" or "Now": the number big, the unit small (DESIGN.md `countdownWidget`). */
 @Composable
-private fun CountdownNumber(minutes: Int, c: GlanceColors) {
+private fun CountdownNumber(minutes: Int, c: GlanceColors, size: TextUnit = 52.sp) {
     val context = LocalContext.current
-    val big = if (minutes >= 60) 40.sp else 52.sp
+    val big = countdownSize(minutes, size)
     val number = TextStyle(color = c.number, fontSize = big, fontWeight = FontWeight.Bold, fontFamily = Black)
     val unit = TextStyle(color = c.number, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     when {
-        minutes <= 0 -> Text(context.getString(R.string.widget_now), style = number.copy(fontSize = 40.sp), maxLines = 1)
+        minutes <= 0 -> Text(context.getString(R.string.widget_now), style = number, maxLines = 1)
         minutes < 60 -> {
             Text("$minutes", style = number, maxLines = 1)
             Text(" " + context.getString(R.string.widget_min), style = unit, maxLines = 1, modifier = GlanceModifier.padding(bottom = unitDrop(big)))
@@ -266,6 +298,9 @@ private fun CountdownNumber(minutes: Int, c: GlanceColors) {
         }
     }
 }
+
+/** "Now" and "1 h 5 min" are wider, so they stay at 40. */
+private fun countdownSize(minutes: Int, size: TextUnit): TextUnit = if (minutes in 1..59) size else 40.sp
 
 /** Lifts the unit onto the number's baseline (bottom-aligned boxes differ by the descent). */
 private fun unitDrop(big: TextUnit) = (big.value * 0.2f).dp

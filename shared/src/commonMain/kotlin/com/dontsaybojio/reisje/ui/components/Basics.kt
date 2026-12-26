@@ -22,15 +22,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dontsaybojio.reisje.resources.Res
+import com.dontsaybojio.reisje.resources.ic_arrow_down
 import com.dontsaybojio.reisje.resources.ic_arrow_left
-import com.dontsaybojio.reisje.resources.ic_arrow_right
+import com.dontsaybojio.reisje.resources.ic_arrow_up
 import com.dontsaybojio.reisje.resources.ic_check
+import com.dontsaybojio.reisje.resources.ic_chevron_right
 import com.dontsaybojio.reisje.resources.ic_clock
 import com.dontsaybojio.reisje.resources.ic_close
+import com.dontsaybojio.reisje.resources.ic_external
 import com.dontsaybojio.reisje.resources.ic_more
+import com.dontsaybojio.reisje.resources.ic_logo
 import com.dontsaybojio.reisje.resources.ic_pencil
+import com.dontsaybojio.reisje.resources.ic_pin
 import com.dontsaybojio.reisje.resources.ic_plus
+import com.dontsaybojio.reisje.resources.ic_refresh
 import com.dontsaybojio.reisje.resources.ic_reorder
+import com.dontsaybojio.reisje.resources.ic_settings
 import com.dontsaybojio.reisje.resources.ic_swap
 import com.dontsaybojio.reisje.resources.ic_train
 import com.dontsaybojio.reisje.resources.ic_trash
@@ -95,7 +102,8 @@ private fun TextStyle.resolve(color: Color, textAlign: TextAlign?): TextStyle {
 
 /** The Reisje stroke icon set (DESIGN.md §6 Icons), drawn from vector resources. */
 enum class ReisjeIcon(internal val resource: DrawableResource) {
-    ArrowRight(Res.drawable.ic_arrow_right),
+    /** The logo arrow. Unlike the others it is drawn as large as its tile: the margin is in the drawing. */
+    Logo(Res.drawable.ic_logo),
     ArrowLeft(Res.drawable.ic_arrow_left),
     Swap(Res.drawable.ic_swap),
     More(Res.drawable.ic_more),
@@ -109,6 +117,14 @@ enum class ReisjeIcon(internal val resource: DrawableResource) {
     Close(Res.drawable.ic_close),
     Check(Res.drawable.ic_check),
     Reorder(Res.drawable.ic_reorder),
+    Pin(Res.drawable.ic_pin),
+    Settings(Res.drawable.ic_settings),
+    Refresh(Res.drawable.ic_refresh),
+    ArrowUp(Res.drawable.ic_arrow_up),
+    ArrowDown(Res.drawable.ic_arrow_down),
+    ChevronRight(Res.drawable.ic_chevron_right),
+    /** Leaves the app: a web page, an email, the store. */
+    External(Res.drawable.ic_external),
 }
 
 /**

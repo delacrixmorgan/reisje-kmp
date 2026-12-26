@@ -33,6 +33,7 @@ import com.dontsaybojio.reisje.resources.action_show_later_trains
 import com.dontsaybojio.reisje.resources.section_also_saved
 import com.dontsaybojio.reisje.resources.section_later
 import com.dontsaybojio.reisje.resources.undo_deleted
+import com.dontsaybojio.reisje.resources.title_settings
 import com.dontsaybojio.reisje.ui.components.AppBar
 import com.dontsaybojio.reisje.ui.components.CountdownHero
 import com.dontsaybojio.reisje.ui.components.DeleteFavouriteDialog
@@ -40,17 +41,20 @@ import com.dontsaybojio.reisje.ui.components.DepartureList
 import com.dontsaybojio.reisje.ui.components.PillButton
 import com.dontsaybojio.reisje.ui.components.PillStyle
 import com.dontsaybojio.reisje.ui.components.ReisjeIcon
+import com.dontsaybojio.reisje.ui.components.RoundIconButton
 import com.dontsaybojio.reisje.ui.components.RouteHeader
 import com.dontsaybojio.reisje.ui.components.SavedRouteRow
 import com.dontsaybojio.reisje.ui.components.SectionHeader
-import com.dontsaybojio.reisje.ui.components.TextPill
 import com.dontsaybojio.reisje.ui.components.UndoToast
 import com.dontsaybojio.reisje.ui.theme.FavouriteColor
 import com.dontsaybojio.reisje.ui.theme.Spacing
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
-/** `06-home.png`, assembled from phase 1 components with the screenshot's sample times. */
+/**
+ * `06-home.png`, assembled from phase 1 components with the screenshot's sample times. Settings and Edit
+ * moved since that picture was made: Settings is at the top right, Edit below "Also saved".
+ */
 @Composable
 fun HomeMockScreen(settings: GallerySettings) {
     GalleryFrame(settings) {
@@ -62,7 +66,7 @@ fun HomeMockScreen(settings: GallerySettings) {
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 96.dp),
             ) {
-                AppBar { TextPill(stringResource(Res.string.action_edit), {}) }
+                AppBar { RoundIconButton(ReisjeIcon.Settings, stringResource(Res.string.title_settings), {}) }
                 Spacer(Modifier.size(Spacing.section))
                 CountdownHero(
                     name = "To work",
@@ -79,6 +83,7 @@ fun HomeMockScreen(settings: GallerySettings) {
                     SectionHeader(stringResource(Res.string.section_also_saved))
                     SavedRouteRow("Home", "Amsterdam C.", "Zaandam", FavouriteColor.Orange, Sample.home, onClick = {})
                     SavedRouteRow("Airport", "Zaandam", "Schiphol", FavouriteColor.Green, Sample.airport, onClick = {})
+                    PillButton(stringResource(Res.string.action_edit), {}, Modifier.fillMaxWidth(), style = PillStyle.Secondary, icon = ReisjeIcon.Pencil)
                 }
             }
             PillButton(

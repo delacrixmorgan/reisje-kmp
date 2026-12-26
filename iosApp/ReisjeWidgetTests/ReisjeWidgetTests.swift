@@ -108,12 +108,13 @@ final class ReisjeWidgetTests: XCTestCase {
         let appRoute = route("work", fetchedAt: 100, [item("2026-12-21T08:14"), item("2026-12-21T08:19")])
         var cache = WidgetFetchCache()
         cache.routes["ZD-ASD"] = .init(fetchedAtEpochSeconds: 200, departures: [item("2026-12-21T08:19", delay: 1), item("2026-12-21T08:44")])
-        let best = WidgetData.best(appRoute, cache: cache)
+        let now = Date(timeIntervalSince1970: 300)
+        let best = WidgetData.best(appRoute, cache: cache, now: now)
         XCTAssertEqual(best.fetchedAtEpochSeconds, 200)
         XCTAssertEqual(best.departures.count, 2, "the newer fetch covers 08:14 too")
 
         cache.routes["ZD-ASD"]!.fetchedAtEpochSeconds = 50
-        let older = WidgetData.best(appRoute, cache: cache)
+        let older = WidgetData.best(appRoute, cache: cache, now: now)
         XCTAssertEqual(older.fetchedAtEpochSeconds, 100)
         XCTAssertEqual(older.departures.last, item("2026-12-21T08:44"), "an older second page still extends it")
     }
@@ -130,6 +131,21 @@ final class ReisjeWidgetTests: XCTestCase {
         XCTAssertTrue(WidgetData.needsFetch(route("w", fetchedAt: fresh, [item("2026-12-21T08:40")]), ownFetch: now.addingTimeInterval(-900), now: now))
     }
 
+    func testAClockMovedBackDoesNotFreezeTheTimes() {
+        let now = ams("2026-12-21T08:12")
+        let seconds = Int64(now.timeIntervalSince1970)
+        let later = item("2026-12-21T09:30")
+        XCTAssertTrue(WidgetData.needsFetch(route("w", fetchedAt: seconds + 3600, [later]), now: now))
+        XCTAssertTrue(WidgetData.needsFetch(route("w", fetchedAt: seconds + 3600, [later]), ownFetch: now.addingTimeInterval(3600), now: now))
+
+        // Whichever list is stamped in the future loses to the one that isn't.
+        var cache = WidgetFetchCache()
+        cache.routes["ZD-ASD"] = .init(fetchedAtEpochSeconds: seconds, departures: [item("2026-12-21T08:19", delay: 2)])
+        XCTAssertEqual(WidgetData.best(route("w", fetchedAt: seconds + 3600, [item("2026-12-21T08:19")]), cache: cache, now: now).departures, [item("2026-12-21T08:19", delay: 2)])
+        cache.routes["ZD-ASD"]!.fetchedAtEpochSeconds = seconds + 3600
+        XCTAssertEqual(WidgetData.best(route("w", fetchedAt: seconds, [item("2026-12-21T08:19")]), cache: cache, now: now).departures, [item("2026-12-21T08:19")])
+    }
+
     func testReloadsBeforeTheTrainsRunOut() {
         let now = ams("2026-12-21T08:12")
         XCTAssertEqual(WidgetData.nextReload(route("w", fetchedAt: 1, [item("2026-12-21T09:30")]), now: now), ams("2026-12-21T08:27"))
@@ -143,6 +159,7 @@ final class ReisjeWidgetTests: XCTestCase {
         XCTAssertEqual(WidgetData.resolve(snapshot, favouriteId: nil), .showing(snapshot.routes[0]))
         XCTAssertEqual(WidgetData.resolve(snapshot, favouriteId: "gone"), .deleted)
         XCTAssertEqual(WidgetData.resolve(WidgetSnapshot(version: 2, writtenAtEpochSeconds: 1, routes: []), favouriteId: nil), .noRoutes)
+        XCTAssertEqual(WidgetData.resolve(WidgetSnapshot(version: 2, writtenAtEpochSeconds: 1, routes: []), favouriteId: "gone"), .noRoutes, "after Reset app")
         XCTAssertEqual(WidgetData.resolve(nil, favouriteId: nil), .noData)
     }
 
@@ -152,6 +169,9 @@ final class ReisjeWidgetTests: XCTestCase {
         let snapshot = try XCTUnwrap(WidgetSnapshot.decode(Data(json.utf8)))
         XCTAssertNil(snapshot.routes[0].fetchedAtEpochSeconds)
         XCTAssertEqual(snapshot.routes[0].departures.count, 1)
+        XCTAssertNil(snapshot.language, "written before the app had a language setting")
+        let dutch = json.replacingOccurrences(of: "\"routes\":", with: "\"language\":\"nl\",\"routes\":")
+        XCTAssertEqual(WidgetSnapshot.decode(Data(dutch.utf8))?.language, "nl")
         XCTAssertNil(WidgetSnapshot.decode(Data(json.replacingOccurrences(of: "\"version\":2", with: "\"version\":1").utf8)))
     }
 
@@ -171,6 +191,12 @@ final class ReisjeWidgetTests: XCTestCase {
     func testParsesNsOffsetFormat() {
         XCTAssertEqual(TripMapping.parseNsDate("2026-03-29T03:00:00+0200"), ISO8601DateFormatter().date(from: "2026-03-29T01:00:00Z"))
         XCTAssertNil(TripMapping.parseNsDate("not a date"))
+    }
+
+    func testNeverReusesAnAnswerFromTheHttpCache() {
+        let fetcher = TripFetcher(baseURL: URL(string: "http://localhost:8787")!, language: "nl")
+        XCTAssertEqual(fetcher.request(from: "ZD", to: "ASD", after: nil).cachePolicy, .reloadIgnoringLocalCacheData)
+        XCTAssertEqual(fetcher.request(from: "ZD", to: "ASD", after: ams("2026-12-21T08:23")).cachePolicy, .reloadIgnoringLocalCacheData)
     }
 
     func testLaterTrainsQueryEncodesThePlus() {

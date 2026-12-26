@@ -41,6 +41,12 @@ class UndoDelete(
         timer?.cancel()
     }
 
+    /** Drops the deleted favourite without putting it back (Reset app). */
+    fun forget() {
+        timer?.cancel()
+        state.value = null
+    }
+
     /** The toast timed out; only clears it if no newer delete replaced it. */
     fun dismiss(removed: RemovedFavourite) {
         state.compareAndSet(removed, null)

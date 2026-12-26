@@ -9,17 +9,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -49,8 +52,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
 import com.dontsaybojio.reisje.resources.Res
+import com.dontsaybojio.reisje.resources.a11y_refresh
 import com.dontsaybojio.reisje.resources.a11y_route
+import com.dontsaybojio.reisje.resources.badge_estimated
 import com.dontsaybojio.reisje.resources.on_top_all_day
 import com.dontsaybojio.reisje.resources.on_top_range
 import com.dontsaybojio.reisje.resources.state_leaving
@@ -62,6 +69,8 @@ import com.dontsaybojio.reisje.resources.cd_reverse
 import com.dontsaybojio.reisje.resources.countdown_now
 import com.dontsaybojio.reisje.resources.hours_unit
 import com.dontsaybojio.reisje.resources.minutes_unit
+import com.dontsaybojio.reisje.ui.motion.RoutePart
+import com.dontsaybojio.reisje.ui.motion.routeShared
 import com.dontsaybojio.reisje.ui.theme.FavouriteColor
 import com.dontsaybojio.reisje.ui.theme.LocalContentColor
 import com.dontsaybojio.reisje.ui.theme.MinSize
@@ -233,11 +242,14 @@ internal fun HeroLayout(
 /**
  * Home's main card (DESIGN.md §5): the top favourite, its next train with the big countdown on the
  * right, and the next trains in an inner panel. The whole card taps through to Route and reads as one
- * sentence. [badge] sits top right, e.g. "Estimated" while offline or "On top 16:00–20:00".
+ * sentence. [badge] sits top right, e.g. "On top 16:00–20:00".
  *
  * States (`13-home-states.png`): at 0 minutes the countdown reads "Now", the ride line says
  * "Leaving" and the panel shows only the train after it, "next up". When [estimated] (the last
- * refresh failed), the ride line says "may have changed" and the panel is left out.
+ * refresh failed), an "Estimated" badge sits under the route, the ride line says "may have changed"
+ * and the panel is left out.
+ *
+ * [countdownSize] is smaller in a low or narrow pane (`WindowLayout.smallCountdown`).
  */
 @Composable
 fun CountdownHero(
@@ -252,6 +264,7 @@ fun CountdownHero(
     estimated: Boolean = false,
     badge: (@Composable () -> Unit)? = null,
     longPress: LongPress? = null,
+    countdownSize: CountdownSize = CountdownSize.XL,
 ) {
     val type = ReisjeTheme.type
     val large = ReisjeTheme.isLargeText
@@ -259,7 +272,7 @@ fun CountdownHero(
     val sentence = trainSentence(name, from, to, train)
     val showPanel = !estimated && nextTrains.isNotEmpty()
     HeroCard(color, sentence, modifier, onClick, live = leaving, bottomPadding = if (showPanel) 12.dp else 20.dp, longPress = longPress) {
-        HeroTitle(name, from, to, color, badge)
+        HeroTitle(name, from, to, color, badge, estimated)
         Spacer(Modifier.size(Spacing.s14))
         HeroLayout(
             stack = large,
@@ -270,14 +283,14 @@ fun CountdownHero(
                     RideInfo(rideLine(train, leaving, estimated), train.trainType, type.ride, on = color)
                 }
             },
-            end = { CountdownNumber(train.minutesLeft, CountdownSize.XL) },
+            end = { CountdownNumber(train.minutesLeft, countdownSize, Modifier.routeShared(RoutePart.Countdown)) },
         )
         if (showPanel) {
             Spacer(Modifier.size(Spacing.s20))
             if (leaving) {
                 NextUpPanel(nextTrains.first())
             } else {
-                NextTrainsPanel(if (large) nextTrains.take(2) else nextTrains.take(3), color)
+                NextTrainsPanel(nextTrains.take(3), color)
             }
         }
     }
@@ -375,6 +388,7 @@ private fun HeroCard(
         Column(
             modifier
                 .fillMaxWidth()
+                .then(if (onClick != null) Modifier.tapTarget(Shapes.mainCard) else Modifier)
                 .clip(Shapes.mainCard)
                 .background(color.fill)
                 .then(if (onClick != null) Modifier.pressable(onClick, longPress) else Modifier)
@@ -395,9 +409,16 @@ private fun HeroCard(
     }
 }
 
-/** Name chip (or nothing) with the badge top right, then the route. */
+/** Name chip (or nothing) with the badge top right, then the route, then "Estimated" when [estimated]. */
 @Composable
-private fun HeroTitle(name: String?, from: String, to: String, color: FavouriteColor, badge: (@Composable () -> Unit)?) {
+private fun HeroTitle(
+    name: String?,
+    from: String,
+    to: String,
+    color: FavouriteColor,
+    badge: (@Composable () -> Unit)?,
+    estimated: Boolean = false,
+) {
     if (name != null || badge != null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (name != null) NameChip(name, color)
@@ -406,7 +427,11 @@ private fun HeroTitle(name: String?, from: String, to: String, color: FavouriteC
         }
         Spacer(Modifier.size(Spacing.s8))
     }
-    Text(routeText(from, to), ReisjeTheme.type.routeName)
+    Text(routeText(from, to), ReisjeTheme.type.routeName, modifier = Modifier.routeShared(RoutePart.RouteText))
+    if (estimated) {
+        Spacer(Modifier.size(Spacing.s6))
+        Badge(stringResource(Res.string.badge_estimated))
+    }
 }
 
 /** A 44-tall pill on a favourite colour: white @ 20% fill, on-colour text. */
@@ -415,6 +440,7 @@ private fun OnColorPill(action: HeroAction, color: FavouriteColor) {
     Box(
         Modifier
             .heightIn(min = MinSize.touch)
+            .tapTarget(CircleShape)
             .clip(CircleShape)
             .background(color.tint)
             .clickable(role = Role.Button, onClick = action.onClick)
@@ -425,17 +451,18 @@ private fun OnColorPill(action: HeroAction, color: FavouriteColor) {
     }
 }
 
+/** "On top 16:00–20:00", or "On top today" when [start] equals [end]. */
+@Composable
+internal fun onTopText(start: LocalTime, end: LocalTime): String =
+    if (start == end) stringResource(Res.string.on_top_all_day) else stringResource(Res.string.on_top_range, start.hhmm(), end.hhmm())
+
 /**
  * "On top 16:00–20:00" with a clock (`08-evening-home.png`): shown on the main card when an
  * "on top" rule moved it above the first favourite. [start] equal to [end] means all day.
  */
 @Composable
 fun OnTopLabel(start: LocalTime, end: LocalTime, modifier: Modifier = Modifier) {
-    val text = if (start == end) {
-        stringResource(Res.string.on_top_all_day)
-    } else {
-        stringResource(Res.string.on_top_range, start.hhmm(), end.hhmm())
-    }
+    val text = onTopText(start, end)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(ReisjeIcon.Clock, contentDescription = null, size = 16.dp)
         Spacer(Modifier.size(Spacing.s6))
@@ -470,29 +497,37 @@ fun NextUpPanel(train: TrainUi, modifier: Modifier = Modifier) {
     }
 }
 
-/** The inner panel on the main card: the next trains, minutes on the right. */
+/** The width "23:38  13 min ride [SPR]  35 min" needs on one line, at the default text size. */
+private val OneLinePanelRow = 256.sp
+
+/**
+ * The inner panel on the main card: the next trains, minutes on the right. With large text, or in a
+ * card too narrow for one line, each train takes two lines and only two trains show.
+ */
 @Composable
 fun NextTrainsPanel(trains: List<TrainUi>, on: FavouriteColor, modifier: Modifier = Modifier) {
-    val large = ReisjeTheme.isLargeText
-    Column(
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .clip(Shapes.innerPanel)
             .background(on.panel(ReisjeTheme.colors.isDark))
             .padding(horizontal = Spacing.s12, vertical = Spacing.s4),
     ) {
-        trains.forEachIndexed { i, train ->
-            if (i > 0 && large) Divider(color = on.onColor.copy(alpha = 0.2f))
-            PanelRow(train, on, large)
+        val twoLines = ReisjeTheme.isLargeText || maxWidth < with(LocalDensity.current) { OneLinePanelRow.toDp() }
+        Column {
+            (if (twoLines) trains.take(2) else trains).forEachIndexed { i, train ->
+                if (i > 0 && twoLines) Divider(color = on.onColor.copy(alpha = 0.2f))
+                PanelRow(train, on, twoLines)
+            }
         }
     }
 }
 
 @Composable
-private fun PanelRow(train: TrainUi, on: FavouriteColor, large: Boolean) {
+private fun PanelRow(train: TrainUi, on: FavouriteColor, twoLines: Boolean) {
     val type = ReisjeTheme.type
     val minutes = minutesText(train.minutesLeft)
-    if (large) {
+    if (twoLines) {
         Column(Modifier.fillMaxWidth().heightIn(min = MinSize.innerPanelRow).padding(vertical = Spacing.s8)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(train.departure.hhmm(), type.rowTime, modifier = Modifier.weight(1f))
@@ -520,6 +555,9 @@ private fun PanelRow(train: TrainUi, on: FavouriteColor, large: Boolean) {
  * the status bar. Put the ··· menu in [menu]; it is anchored to the More button. Without [onMore]
  * there is no ··· button (the temporary reversed view).
  *
+ * As a [card] (beside the list in a wide window) it has the main card's shape and margins instead, and
+ * stays below the status bar.
+ *
  * With no [train], [message] takes its place ("No more trains tonight"); with neither, only the
  * route shows (loading).
  */
@@ -537,6 +575,9 @@ fun RouteHeader(
     menuOpen: Boolean = false,
     estimated: Boolean = false,
     message: HeroMessage? = null,
+    card: Boolean = false,
+    /** Null where pulling the page down is the way to refresh. */
+    onRefresh: (() -> Unit)? = null,
     menu: @Composable () -> Unit = {},
 ) {
     val type = ReisjeTheme.type
@@ -547,15 +588,27 @@ fun RouteHeader(
     CompositionLocalProvider(LocalContentColor provides color.onColor) {
         Column(
             modifier
+                .routeShared(RoutePart.Container)
                 .fillMaxWidth()
-                .clip(Shapes.routeHeader)
+                .clip(if (card) Shapes.mainCard else Shapes.routeHeader)
                 .background(color.fill)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(start = 20.dp, end = 20.dp, top = Spacing.s8, bottom = 30.dp),
+                .then(
+                    if (card) {
+                        Modifier.padding(start = 20.dp, end = 20.dp, top = Spacing.s16, bottom = Spacing.s24)
+                    } else {
+                        Modifier
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                            .padding(start = 20.dp, end = 20.dp, top = Spacing.s8, bottom = 30.dp)
+                    },
+                ),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 RoundIconButton(ReisjeIcon.ArrowLeft, stringResource(Res.string.cd_back), onBack, style = onColor)
                 Spacer(Modifier.weight(1f))
+                if (onRefresh != null) {
+                    RoundIconButton(ReisjeIcon.Refresh, stringResource(Res.string.a11y_refresh), onRefresh, style = onColor)
+                    Spacer(Modifier.size(Spacing.s8))
+                }
                 if (onReverse != null) {
                     RoundIconButton(ReisjeIcon.Swap, stringResource(Res.string.cd_reverse), onReverse, style = onColor)
                 }
@@ -583,7 +636,7 @@ fun RouteHeader(
                     Text(name, type.caption)
                     Spacer(Modifier.size(2.dp))
                 }
-                Text(routeText(from, to), type.titleL)
+                Text(routeText(from, to), type.titleL, modifier = Modifier.routeShared(RoutePart.RouteText))
                 if (train != null) {
                     Spacer(Modifier.size(Spacing.s20))
                     HeroLayout(
@@ -599,7 +652,7 @@ fun RouteHeader(
                                 RideInfo(rideLine(train, train.minutesLeft <= 0, estimated), train.trainType, type.ride, on = color)
                             }
                         },
-                        end = { CountdownNumber(train.minutesLeft, CountdownSize.L) },
+                        end = { CountdownNumber(train.minutesLeft, CountdownSize.L, Modifier.routeShared(RoutePart.Countdown)) },
                     )
                 } else if (message != null) {
                     Spacer(Modifier.size(Spacing.s20))

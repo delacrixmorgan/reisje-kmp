@@ -4,8 +4,11 @@ import android.app.Application
 import com.dontsaybojio.reisje.android.widget.AndroidWidgetBridge
 import com.dontsaybojio.reisje.android.widget.RouteWidgets
 import com.dontsaybojio.reisje.di.initKoin
+import com.dontsaybojio.reisje.platform.AndroidLinkOpener
 import com.dontsaybojio.reisje.platform.AndroidLocationProvider
+import com.dontsaybojio.reisje.platform.AppVersion
 import com.dontsaybojio.reisje.platform.PlatformHooks
+import com.dontsaybojio.reisje.ui.debug.DeveloperScreens
 import java.io.File
 
 /**
@@ -20,13 +23,15 @@ class ReisjeApplication : Application() {
         super.onCreate()
         hooks = PlatformHooks(
             proxyBaseUrl = BuildConfig.PROXY_BASE_URL,
-            platformName = "Android",
             widgetBridge = AndroidWidgetBridge(this),
             dataDirectory = dataDirectory(this),
-            isDebugBuild = BuildConfig.DEBUG,
+            debugScreens = if (BuildConfig.DEBUG) DeveloperScreens else null,
             location = AndroidLocationProvider(this),
+            links = AndroidLinkOpener(this),
+            version = AppVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString()),
         )
         initKoin(hooks)
+        RouteWidgets.restoreProviders(this)
         RouteWidgets.keepRefreshing(this)
     }
 

@@ -1,0 +1,40 @@
+Hoeveel minuten nog tot je trein vertrekt? Reisje laat het groot zien zodra je de app opent. Of op je beginscherm, zonder iets te openen.
+
+Bewaar de routes die je vaak reist en Reisje telt af naar de volgende directe trein op elke route. Niet plannen, niet zoeken, niet door een vertrekbord scrollen.
+
+ACTUELE AFTELLING
+• Minuten tot de werkelijke vertrektijd: bij vertraging telt de app mee
+• Naar beneden afgerond, zodat je nooit minder tijd hebt dan er staat
+• De drie treinen erna staan eronder, met reistijd en treinsoort (Intercity of Sprinter)
+
+TREINWIDGET VOOR JE BEGINSCHERM
+• Twee formaten: klein voor één trein, middel met de treinen erna
+• Elke widget toont de route die jij kiest, in de kleur van die route
+• Tik erop voor alle latere treinen
+
+DE JUISTE ROUTE OP HET JUISTE MOMENT
+• 's Ochtends naar je werk, 's avonds naar huis: geef een route dagen en tijden, dan komt die vanzelf bovenaan
+• Bewaar zoveel routes als je wilt, met een naam en een kleur
+• Bewaar de terugweg meteen mee
+
+ALLEEN DIRECTE TREINEN
+• Reizen met een overstap zie je niet, en treinen die niet rijden ook niet
+• Bekijk vertrektijden en aankomsttijden van latere treinen op je route
+
+OOK BIJ SLECHT BEREIK
+• Geen verbinding? Reisje toont de laatst bekende treintijden en zegt erbij dat ze geschat zijn
+
+PRIVACY VOOROP
+• Geen account, geen advertenties, geen tracking
+• Je routes staan op je telefoon
+• Je locatie is optioneel. Die wordt alleen gebruikt om het dichtstbijzijnde station voor te stellen en verlaat je telefoon niet
+
+Reisje is er voor forenzen, studenten en iedereen die vaker dezelfde trein neemt: van Amsterdam naar Utrecht, van Haarlem naar Leiden, van Rotterdam naar Den Haag, of tussen twee andere Nederlandse stations met een directe trein.
+
+In het Nederlands en Engels, met een licht en een donker thema.
+
+Goed om te weten: Reisje plant geen reizen met een overstap, verkoopt geen kaartjes en toont geen sporen.
+
+De treintijden komen uit de reisinformatie van NS (Nederlandse Spoorwegen). Reisje is een onafhankelijke app en is niet gemaakt door, verbonden aan of goedgekeurd door NS.
+
+Vragen of ideeën? reisje@dontsaybojio.com

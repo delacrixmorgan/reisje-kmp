@@ -7,7 +7,17 @@ const check = (path: string, method = "GET") => checkRequest(method, new URL(`ht
 test("allows a trips request and normalises it", () => {
   const r = check("/v3/trips?toStation=asd&fromStation=zd&lang=en");
   assert.ok(r.ok);
-  assert.equal(r.search.toString(), "fromStation=ZD&lang=en&toStation=ASD");
+  assert.equal(r.search.toString(), "fromStation=ZD&toStation=ASD");
+});
+
+test("every language shares one cache entry", () => {
+  const queries = ["", "&lang=en", "&lang=nl"].map((lang) => {
+    const r = check(`/v3/trips?fromStation=ZD&toStation=ASD${lang}`);
+    assert.ok(r.ok);
+    return r.search.toString();
+  });
+  assert.equal(new Set(queries).size, 1);
+  assert.equal(check("/v3/trips?fromStation=ZD&toStation=ASD&lang=de").ok, false);
 });
 
 test("allows later trains with dateTime", () => {

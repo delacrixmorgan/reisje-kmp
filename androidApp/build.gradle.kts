@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -13,18 +14,19 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "2026.1"
     }
 
     buildTypes {
         debug {
-            // Local proxy (`npm run dev` in proxy/), reached via `adb reverse tcp:8787 tcp:8787` (emulator or phone).
-            buildConfigField("String", "PROXY_BASE_URL", "\"http://localhost:8787\"")
+            // The deployed proxy. To test proxy changes, use http://localhost:8787 with `npm run dev` in proxy/
+            // and `adb reverse tcp:8787 tcp:8787`.
+            buildConfigField("String", "PROXY_BASE_URL", "\"https://reisje-api.dontsaybojio.com\"")
         }
         release {
             isMinifyEnabled = false
-            // TODO(phase 0): set to the deployed proxy URL once `wrangler deploy` has run.
-            buildConfigField("String", "PROXY_BASE_URL", "\"https://reisje-proxy.example.workers.dev\"")
+            // The deployed proxy: the custom domain in proxy/wrangler.jsonc.
+            buildConfigField("String", "PROXY_BASE_URL", "\"https://reisje-api.dontsaybojio.com\"")
         }
     }
 
@@ -43,4 +45,7 @@ dependencies {
     // Phase 6: the widget code uses the shared countdown rules (kotlinx-datetime) and the app's graph (Koin).
     implementation(libs.kotlinx.datetime)
     implementation(libs.koin.core)
+    // Installs the baseline profile when the app didn't come from Google Play.
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 }

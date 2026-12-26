@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -30,9 +31,18 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
+/** Everything Home shows. */
+data class HomeUiState(
+    val content: HomeContent,
+    /** True while a pull to refresh (or Retry) is running: the spinner shows. */
+    val refreshing: Boolean = false,
+    /** The favourite deleted most recently, while its Undo toast shows. */
+    val pendingUndo: RemovedFavourite? = null,
+)
+
 /**
  * Home: the favourites, their departures and the clock, turned into [HomeContent].
- * Collect [content] with `collectAsStateWithLifecycle`: the departure refresh loops run only while
+ * Collect [uiState] with `collectAsStateWithLifecycle`: the departure refresh loops run only while
  * Home is visible (plus [SharingStarted.WhileSubscribed]'s 5 s grace, so Route can take them over).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,7 +53,10 @@ class HomeViewModel(
     private val clock: Clock,
 ) : ViewModel() {
 
-    val content: StateFlow<HomeContent> = run {
+    private val pulling = MutableStateFlow(false)
+
+    /** A StateFlow of its own, so [uiState] never waits for departures. [uiState] adds the 5 s grace. */
+    private val content: StateFlow<HomeContent> = run {
         val data = favourites.favourites.flatMapLatest { list -> departuresFor(list.map { it.route }) }
         combine(favourites.favourites, data, ::Pair)
             .flatMapLatest { (list, byRoute) ->
@@ -52,23 +65,31 @@ class HomeViewModel(
             .distinctUntilChanged()
             .stateIn(
                 viewModelScope,
-                SharingStarted.WhileSubscribed(5_000),
+                SharingStarted.WhileSubscribed(),
                 HomeContent.build(favourites.favourites.value, emptyMap(), clock.now()),
             )
     }
 
-    private val pulling = MutableStateFlow(false)
-
-    /** True while a pull to refresh (or Retry) is running: the spinner shows. */
-    val refreshing: StateFlow<Boolean> = pulling.asStateFlow()
-
-    /** The favourite deleted most recently, while its Undo toast shows. */
-    val pendingUndo: StateFlow<RemovedFavourite?> = undoDelete.pending
+    val uiState: StateFlow<HomeUiState> = channelFlow {
+        launch { fetchAheadForTop() }
+        combine(content, pulling, undoDelete.pending, ::HomeUiState).collect { send(it) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(content.value, pendingUndo = undoDelete.pending.value))
 
     private fun departuresFor(routes: List<RouteKey>): Flow<Map<RouteKey, RouteDepartures>> {
         val distinct = routes.distinct()
         if (distinct.isEmpty()) return flowOf(emptyMap())
         return combine(distinct.map { r -> departures.observe(r).map { r to it } }) { it.toMap() }
+    }
+
+    /**
+     * While Home is visible, the main card's route gets a second page of trains when it runs low, so its
+     * countdown lasts longer without a connection. Only that one route: every page is a request to NS.
+     */
+    private suspend fun fetchAheadForTop() {
+        content.map { it.top?.favourite?.route }.distinctUntilChanged().collectLatest { route ->
+            if (route == null) return@collectLatest
+            departures.observe(route).map { it.fetchedAt }.distinctUntilChanged().collect { departures.fetchAhead(route) }
+        }
     }
 
     /** Pull to refresh and Retry: every route on Home, now. */

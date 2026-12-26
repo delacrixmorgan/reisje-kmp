@@ -9,7 +9,7 @@ Date: 2026-12-20. Every spike was checked on a running app: an Android emulator 
 | Kotlin | 2.5.0 | |
 | Compose Multiplatform | 1.13.0 | Needs Android **compileSdk 37.1** (`minorApiLevel = 1`) |
 | AGP / Gradle | 9.5.3 / 9.9.4 | Shared module uses `com.android.kotlin.multiplatform.library`; AGP 9 has Kotlin built in for `androidApp` |
-| Navigation | Navigation 3 (`org.jetbrains.androidx.navigation3` 1.2.0) | Back stack is a plain `mutableStateListOf<Screen>` |
+| Navigation | Navigation 3 (`org.jetbrains.androidx.navigation3` 1.2.0) | Back stack is a saveable `NavBackStack<Screen>`, so it survives rotation and process death |
 | Ktor / serialization / datetime | 3.6.3 / 1.13.0 / 0.9.0 | `kotlin.time.Instant` |
 | Glance / WorkManager | 1.2.0 / 2.12.0 | |
 | iOS minimum | **iOS 18.0** | Needed for the live date formats used as the widget fallback (see below) |

@@ -37,10 +37,16 @@ class LocationNearestStation(
     override suspend fun nearest(): StationRef? {
         if (!location.isAllowed()) return null
         val lookup = mutex.withLock {
-            found?.let { (at, station) -> if (clock.now() - at < reuseFor) return station }
+            found?.let { (at, station) -> if (at.isWithin(reuseFor, clock.now())) return station }
             running?.takeIf { it.isActive } ?: scope.async { lookUp() }.also { running = it }
         }
         return lookup.await()
+    }
+
+    override suspend fun forget() = mutex.withLock {
+        running?.cancel()
+        running = null
+        found = null
     }
 
     private suspend fun lookUp(): StationRef? = runCatchingNonCancellation {

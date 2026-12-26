@@ -1,26 +1,46 @@
 package com.dontsaybojio.reisje.platform
 
-/** What each host app (androidApp / iosApp) hands to the shared UI. */
+import androidx.compose.runtime.Composable
+import com.dontsaybojio.reisje.Screen
+import org.koin.core.module.Module
+
+/** What each host app (androidApp / iosApp / webApp) hands to the shared UI. */
 data class PlatformHooks(
     val proxyBaseUrl: String,
-    val platformName: String,
     val widgetBridge: WidgetBridge,
     /**
      * Where the data caches live (stations, departures, favourites, the widget snapshot).
      * Android: app storage. iOS: the App Group container, so the widget extension reads the same files.
+     * Web: the start of the names in the browser's `localStorage`.
      */
     val dataDirectory: String,
-    /** Debug builds show developer screens such as the component gallery. */
-    val isDebugBuild: Boolean,
+    /** Debug builds: the developer screens, such as the component gallery. Null in a release build, and on the web. */
+    val debugScreens: DebugScreens?,
     /** The phone's location, for New favourite's "Nearest" (phase 5). */
     val location: LocationProvider = NoLocation,
+    /** Settings: web pages, the feedback email and the store. */
+    val links: LinkOpener = NoLinks,
+    /** Shown at the bottom of Settings. */
+    val version: AppVersion = AppVersion("", ""),
     /**
      * Debug builds only, for UI tests: [LaunchFlags.FIRST_LAUNCH] starts as a fresh install (no
      * favourites, Welcome first); [LaunchFlags.SKIP_FIRST_LAUNCH] goes straight to Home.
      */
     val launchFlags: Set<String> = emptySet(),
 ) {
-    val isIos: Boolean get() = platformName == "iOS"
+    val isDebugBuild: Boolean get() = debugScreens != null
+}
+
+/**
+ * The developer screens. The host hands them over (`DeveloperScreens`) rather than say that it's a debug
+ * build: the shared code then never names them, and the compiler leaves them out of a site that doesn't.
+ */
+interface DebugScreens {
+    /** What they need from Koin on top of the app's own. */
+    val module: Module
+
+    @Composable
+    fun Content(screen: Screen.Developer, hooks: PlatformHooks, open: (Screen) -> Unit, onBack: () -> Unit, onReplayFirstLaunch: () -> Unit)
 }
 
 object LaunchFlags {
@@ -48,6 +68,12 @@ interface WidgetBridge {
      * False where that isn't possible (iOS, or a launcher without pinning).
      */
     fun requestPinWidget(favouriteId: String, size: WidgetSize): Boolean
+
+    /**
+     * Takes every widget off the home screen (Reset app). Only Android can: iOS has no way for an app
+     * to remove a widget, so there it stays and says "No routes yet".
+     */
+    fun removeWidgets()
 }
 
 /** For tests, previews and hosts without widgets. */
@@ -55,4 +81,5 @@ object NoWidgets : WidgetBridge {
     override fun reloadWidgets() {}
     override val canPinWidgets: Boolean = false
     override fun requestPinWidget(favouriteId: String, size: WidgetSize): Boolean = false
+    override fun removeWidgets() {}
 }

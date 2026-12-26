@@ -12,6 +12,7 @@ import com.dontsaybojio.reisje.domain.WidgetSnapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -55,6 +56,13 @@ data class WidgetPreview(
     }
 }
 
+/** Everything Add a widget shows. */
+data class AddWidgetUiState(
+    /** Null when the favourite was deleted: the screen closes. */
+    val favourite: Favourite?,
+    val preview: WidgetPreview,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddWidgetViewModel(
     val favouriteId: String,
@@ -63,16 +71,19 @@ class AddWidgetViewModel(
     clock: Clock,
 ) : ViewModel() {
 
-    /** Null when the favourite was deleted (the screen closes). */
-    val favourite: StateFlow<Favourite?> = favourites.favourites
+    private val favourite: StateFlow<Favourite?> = favourites.favourites
         .map { list -> list.firstOrNull { it.id == favouriteId } }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, favourites.favourites.value.firstOrNull { it.id == favouriteId })
 
-    val preview: StateFlow<WidgetPreview> = favourite
+    /** A StateFlow of its own, so [uiState] never waits for departures. [uiState] adds the 5 s grace. */
+    private val preview: StateFlow<WidgetPreview> = favourite
         .map { it?.route }
         .distinctUntilChanged()
         .flatMapLatest { route -> if (route == null) flowOf(RouteDepartures()) else departures.observe(route) }
         .flatMapLatest { data -> ticking(clock, { now -> WidgetPreview.of(data, now) }, { now -> WidgetPreview.nextChange(data, now) }) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WidgetPreview.of(RouteDepartures(), clock.now()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), WidgetPreview.of(RouteDepartures(), clock.now()))
+
+    val uiState: StateFlow<AddWidgetUiState> = combine(favourite, preview, ::AddWidgetUiState)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AddWidgetUiState(favourite.value, preview.value))
 }

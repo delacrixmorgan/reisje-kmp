@@ -12,13 +12,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +71,7 @@ fun RoundIconButton(
     Box(
         modifier
             .size(MinSize.touch)
+            .tapTarget(CircleShape)
             .clip(CircleShape)
             .background(fill)
             .clickable(role = Role.Button, onClick = onClick)
@@ -116,13 +124,20 @@ fun PillButton(
     // Disabled: the fill stays, the label fades.
     val content = if (enabled) enabledContent else enabledContent.copy(alpha = 0.45f)
     val minHeight = if (style == PillStyle.Destructive) MinSize.destructiveButton else MinSize.pillButton
+    // A button that is turned off while the keyboard is on it ("Show later trains", as it loads) keeps the focus:
+    // otherwise Tab would start at the top of the screen again.
+    var focused by remember { mutableStateOf(false) }
+    val currentEnabled by rememberUpdatedState(enabled)
     Row(
         modifier
             .then(if (floating) Modifier.dropShadow(CircleShape, Elevation.floating) else Modifier)
             .heightIn(min = minHeight)
+            .tapTarget(CircleShape, enabled = enabled)
             .clip(CircleShape)
             .background(fill)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(enabled = enabled || focused, role = Role.Button) { if (currentEnabled) onClick() }
+            .semantics { if (!enabled) disabled() }
             .padding(horizontal = 28.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -134,7 +149,7 @@ fun PillButton(
 
 enum class TextPillStyle { Surface, Primary }
 
-/** A small 44-tall text pill: "Edit" in the app bar (white), "Done" in Edit mode (yellow). */
+/** A small 44-tall text pill: a choice (white), "Done" in Edit mode (yellow). */
 @Composable
 fun TextPill(
     text: String,
@@ -151,6 +166,7 @@ fun TextPill(
         modifier
             .heightIn(min = MinSize.touch)
             .widthIn(min = MinSize.touch)
+            .tapTarget(CircleShape)
             .clip(CircleShape)
             .background(fill)
             .clickable(role = Role.Button, onClick = onClick)
@@ -177,6 +193,7 @@ fun PlainTextButton(
         modifier
             .heightIn(min = MinSize.touch)
             .widthIn(min = MinSize.touch)
+            .tapTarget(CircleShape)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -193,6 +210,7 @@ fun DestructiveTextButton(text: String, onClick: () -> Unit, modifier: Modifier 
     Row(
         modifier
             .heightIn(min = MinSize.touch)
+            .tapTarget(CircleShape)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),

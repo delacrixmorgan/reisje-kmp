@@ -1,5 +1,6 @@
 package com.dontsaybojio.reisje.ui.theme
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -14,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dontsaybojio.reisje.ui.components.ReisjeIndication
 
 private val LocalReisjeColors = staticCompositionLocalOf { LightColors }
 private val LocalReisjeTypography = staticCompositionLocalOf<ReisjeTypography> { error("Wrap the UI in ReisjeTheme") }
@@ -23,8 +25,8 @@ private val LocalReduceMotion = staticCompositionLocalOf { false }
 val LocalContentColor = compositionLocalOf { LightColors.textPrimary }
 
 /**
- * The app follows the phone's appearance and text size; there are no in-app switches.
- * [darkTheme] and [reduceMotion] are parameters only so the component gallery can force them.
+ * Colours, type and motion. [darkTheme] comes from Settings (see [AppAppearance]), which follows the
+ * phone unless Light or Dark was picked; the text size and reduced motion always follow the phone.
  */
 @Composable
 fun ReisjeTheme(
@@ -38,6 +40,7 @@ fun ReisjeTheme(
         LocalReisjeTypography provides reisjeTypography(),
         LocalReduceMotion provides reduceMotion,
         LocalContentColor provides colors.textPrimary,
+        LocalIndication provides ReisjeIndication,
         LocalTextSelectionColors provides TextSelectionColors(
             handleColor = colors.textPrimary,
             backgroundColor = colors.action.copy(alpha = 0.4f),

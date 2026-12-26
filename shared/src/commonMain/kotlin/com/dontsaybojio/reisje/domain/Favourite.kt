@@ -2,6 +2,7 @@ package com.dontsaybojio.reisje.domain
 
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.Serializable
 
 /** A saved route. Its position in the user's list is its manual order (stored by `DataStoreFavouritesRepository`). */
 data class Favourite(
@@ -21,6 +22,7 @@ data class Favourite(
  * Enough of a station to show and query a favourite without loading the full station list.
  * [shortName] ("Amsterdam C.") is used where space is tight: saved-route rows and widgets.
  */
+@Serializable
 data class StationRef(val code: String, val name: String, val shortName: String? = null) {
     val compactName: String get() = shortName ?: name
 }

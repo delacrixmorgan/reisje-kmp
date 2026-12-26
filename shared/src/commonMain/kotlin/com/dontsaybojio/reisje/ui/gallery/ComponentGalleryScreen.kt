@@ -117,6 +117,7 @@ import com.dontsaybojio.reisje.resources.state_no_more_trains
 import com.dontsaybojio.reisje.resources.state_no_trains_title
 import com.dontsaybojio.reisje.resources.state_offline_body
 import com.dontsaybojio.reisje.resources.state_offline_title
+import com.dontsaybojio.reisje.resources.title_settings
 import com.dontsaybojio.reisje.ui.components.DepartureListSkeleton
 import com.dontsaybojio.reisje.ui.components.HeroAction
 import com.dontsaybojio.reisje.ui.components.HeroMessage
@@ -248,7 +249,7 @@ private fun IconsSection() = GallerySection("Icons") {
 private fun BarsSection() = GallerySection("App bar and page titles") {
     Box(Modifier.bleed(Spacing.screen)) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
-            AppBar { TextPill(stringResource(Res.string.action_edit), {}) }
+            AppBar { RoundIconButton(ReisjeIcon.Settings, stringResource(Res.string.title_settings), {}) }
             PageTitleBar(stringResource(Res.string.action_new_favourite), ReisjeIcon.Close, stringResource(Res.string.cd_close), {})
             PageTitleBar(stringResource(Res.string.action_edit_favourite), ReisjeIcon.ArrowLeft, stringResource(Res.string.cd_back), {})
         }
@@ -369,7 +370,6 @@ private fun MainCardSection() = GallerySection("Main card (CountdownHero)", "Tap
         color = FavouriteColor.Ink,
         train = Sample.hero.copy(minutesLeft = 72),
         nextTrains = Sample.heroNext,
-        badge = { Badge(stringResource(Res.string.badge_estimated)) },
     )
 }
 
@@ -384,7 +384,6 @@ private fun CardStatesSection() = GallerySection("Card states (13)", "Leaving no
     CountdownHero(
         name = "To work", from = "Zaandam", to = "Amsterdam Centraal", color = FavouriteColor.Blue,
         train = Sample.hero, nextTrains = Sample.heroNext, estimated = true,
-        badge = { Badge(stringResource(Res.string.badge_estimated)) },
     )
     MessageHero(
         name = "Home", from = "Amsterdam Centraal", to = "Zaandam", color = FavouriteColor.Blue,

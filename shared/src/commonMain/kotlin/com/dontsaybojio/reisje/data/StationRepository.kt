@@ -38,8 +38,8 @@ class StationRepository(
         val cached = memory ?: loadFile()?.also { memory = it }
         val now = clock.now()
         if (cached != null) {
-            if (now - cached.fetchedAt < maxAge) return cached.stations
-            if (failedAt?.let { now - it < retryAfterFailure } == true) return cached.stations
+            if (cached.fetchedAt.isWithin(maxAge, now)) return cached.stations
+            if (failedAt?.isWithin(retryAfterFailure, now) == true) return cached.stations
         }
 
         val fresh = try {
@@ -64,6 +64,13 @@ class StationRepository(
     suspend fun nearest(lat: Double, lng: Double): NearbyStation? = NearestStation.find(stations(), lat, lng)
 
     suspend fun byCode(code: String): Station? = stations().firstOrNull { it.code.equals(code, ignoreCase = true) }
+
+    /** Forgets the list, on disk too (Reset app). Waits for a download that is already running. */
+    suspend fun clear() = mutex.withLock {
+        memory = null
+        failedAt = null
+        store.delete(FILE_NAME)
+    }
 
     private suspend fun loadFile(): CachedStations? = store.read(FILE_NAME)?.let { text ->
         runCatching { ProxyNsApi.json.decodeFromString(CachedStationsFile.serializer(), text) }

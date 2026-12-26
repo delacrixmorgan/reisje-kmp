@@ -45,7 +45,15 @@ class DataDebugViewModel(
 
     data class RouteRow(val favourite: Favourite, val data: RouteDepartures, val countdown: CountdownState, val onTop: Boolean)
 
-    val favourites = listOf(
+    data class UiState(
+        val rows: List<RouteRow> = emptyList(),
+        val query: String = "",
+        val stationStatus: String = "Station list: not loaded",
+        val results: List<Station> = emptyList(),
+        val nearest: Pair<String, NearbyStation?>? = null,
+    )
+
+    private val favourites = listOf(
         Favourite(
             "work", StationRef("ZD", "Zaandam"), StationRef("ASD", "Amsterdam Centraal"), "To work", FavouriteColorId.Blue,
             OnTopRule(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY), LocalTime(6, 0), LocalTime(10, 0)),
@@ -68,7 +76,7 @@ class DataDebugViewModel(
         }
     }
 
-    val rows: StateFlow<List<RouteRow>> = run {
+    private val rows: StateFlow<List<RouteRow>> = run {
         val perRoute = favourites.map { f ->
             val data = departures.observe(f.route)
             val countdown = Countdown.states(data.map { it.departures }.distinctUntilChanged(), clock)
@@ -81,7 +89,7 @@ class DataDebugViewModel(
                 RouteRow(f, d, c, onTop = f.id == top?.id)
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
 
     fun refresh(f: Favourite) {
         viewModelScope.launch { departures.refresh(f.route) }
@@ -89,13 +97,16 @@ class DataDebugViewModel(
 
     // Station search and nearest station
 
-    val query = MutableStateFlow("")
-    val stationStatus = MutableStateFlow("Station list: not loaded")
-    val results: StateFlow<List<Station>> = query
+    private val query = MutableStateFlow("")
+    private val stationStatus = MutableStateFlow(UiState().stationStatus)
+    private val results: StateFlow<List<Station>> = query
         .debounce(150)
         .mapLatest { q -> runCatching { stations.search(q, limit = 8) }.getOrDefault(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val nearest = MutableStateFlow<Pair<String, NearbyStation?>?>(null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
+    private val nearest = MutableStateFlow<Pair<String, NearbyStation?>?>(null)
+
+    val uiState: StateFlow<UiState> = combine(rows, query, stationStatus, results, nearest, ::UiState)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     init {
         viewModelScope.launch {
@@ -105,6 +116,10 @@ class DataDebugViewModel(
                 { "Station list failed: ${it::class.simpleName}: ${it.message}" },
             )
         }
+    }
+
+    fun setQuery(text: String) {
+        query.value = text
     }
 
     fun findNearest(label: String, lat: Double, lng: Double) {

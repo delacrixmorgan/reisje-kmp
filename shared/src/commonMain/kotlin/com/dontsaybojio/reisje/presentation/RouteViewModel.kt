@@ -12,7 +12,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -25,10 +24,16 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Route for one favourite, or its temporary reversed view ([temporary]).
- * [subject] becomes null when the favourite is deleted; the screen then goes back.
- */
+/** Everything Route shows. */
+data class RouteUiState(
+    /** Null when the favourite was deleted: the screen goes back. */
+    val subject: RouteSubject?,
+    val content: RouteContent,
+    /** True while a pull to refresh (or Retry) is running: the spinner shows. */
+    val refreshing: Boolean = false,
+)
+
+/** Route for one favourite, or its temporary reversed view ([temporary]). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RouteViewModel(
     val favouriteId: String,
@@ -39,7 +44,7 @@ class RouteViewModel(
     private val clock: Clock,
 ) : ViewModel() {
 
-    val subject: StateFlow<RouteSubject?> = favourites.favourites
+    private val subject: StateFlow<RouteSubject?> = favourites.favourites
         .map { list -> list.firstOrNull { it.id == favouriteId }?.let { if (temporary) RouteSubject.reversedOf(it) else RouteSubject.of(it) } }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, currentSubject())
@@ -50,15 +55,18 @@ class RouteViewModel(
         .map { it?.route }
         .distinctUntilChanged()
         .flatMapLatest { route -> if (route == null) flowOf(RouteDepartures()) else departures.observe(route) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RouteDepartures())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), RouteDepartures())
 
-    val content: StateFlow<RouteContent> = combine(data, pages, ::Pair)
+    /** A StateFlow of its own, so [uiState] never waits for departures. [uiState] adds the 5 s grace. */
+    private val content: StateFlow<RouteContent> = combine(data, pages, ::Pair)
         .flatMapLatest { (d, p) -> ticking(clock, { now -> RouteContent.build(d, p, now) }, { now -> RouteContent.nextChange(d, p, now) }) }
         .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RouteContent.build(RouteDepartures(), LaterPages(), clock.now()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), RouteContent.build(RouteDepartures(), LaterPages(), clock.now()))
 
     private val pulling = MutableStateFlow(false)
-    val refreshing: StateFlow<Boolean> = pulling.asStateFlow()
+
+    val uiState: StateFlow<RouteUiState> = combine(subject, content, pulling, ::RouteUiState)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RouteUiState(subject.value, content.value))
 
     private fun currentSubject(): RouteSubject? = favourites.favourites.value.firstOrNull { it.id == favouriteId }
         ?.let { if (temporary) RouteSubject.reversedOf(it) else RouteSubject.of(it) }
@@ -69,6 +77,8 @@ class RouteViewModel(
     fun refresh() {
         val route = subject.value?.route ?: return
         if (pulling.value) return
+        // There may be later trains by now, so "Show later trains" can ask again.
+        pages.update { it.copy(endReached = false) }
         viewModelScope.launch {
             pulling.value = true
             val started = clock.now()
@@ -82,27 +92,19 @@ class RouteViewModel(
         }
     }
 
-    /** "Show later trains": expands the list and fetches the first page, or the next one when expanded. */
+    /** "Show later trains": shows every train known and fetches the next page. */
     fun showLater() {
-        val wasExpanded = pages.value.expanded
         pages.update { it.copy(expanded = true) }
-        if (!wasExpanded && pages.value.departures.isNotEmpty()) return
-        loadNextPage()
-    }
-
-    /** "Show fewer trains". The pages stay, so expanding again doesn't fetch them again. */
-    fun showFewer() = pages.update { it.copy(expanded = false) }
-
-    fun loadNextPage() {
         val route = subject.value?.route ?: return
         if (pages.value.loading) return
         viewModelScope.launch {
             val anchor = RouteContent.pageAnchor(data.value, pages.value) ?: return@launch
+            // Taken before asking: the repository adds the page to its own trains too.
+            val known = (data.value.departures + pages.value.departures).map { it.plannedDeparture to it.trainType }.toSet()
             pages.update { it.copy(loading = true, error = null) }
             runCatchingNonCancellation { departures.later(route, anchor) }
                 .onSuccess { page ->
                     pages.update { p ->
-                        val known = (data.value.departures + p.departures).map { it.plannedDeparture to it.trainType }.toSet()
                         val fresh = page.filter { (it.plannedDeparture to it.trainType) !in known }
                         p.copy(departures = p.departures + fresh, loading = false, endReached = fresh.isEmpty())
                     }

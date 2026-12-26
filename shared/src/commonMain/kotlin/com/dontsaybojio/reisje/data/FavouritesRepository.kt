@@ -38,6 +38,9 @@ interface FavouritesRepository {
 
     /** Puts a deleted favourite back where it was (Undo). */
     fun restore(removed: RemovedFavourite)
+
+    /** Removes every favourite, for good (Reset app). */
+    fun clear()
 }
 
 data class RemovedFavourite(val favourite: Favourite, val index: Int)
@@ -96,6 +99,8 @@ class InMemoryFavouritesRepository(initial: List<Favourite> = SampleFavourites) 
     }
 
     override fun restore(removed: RemovedFavourite) = state.update { FavouriteListOps.restore(it, removed) }
+
+    override fun clear() = state.update { emptyList() }
 }
 
 /**

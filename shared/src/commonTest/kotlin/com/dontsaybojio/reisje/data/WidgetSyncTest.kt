@@ -25,8 +25,12 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -37,6 +41,7 @@ class WidgetSyncTest {
     private val store = InMemoryFileStore()
     private val bridge = CountingBridge()
     private val favourites = SlowFavourites(SampleFavourites)
+    private val settings = InMemorySettingsRepository()
 
     private class CountingBridge : WidgetBridge {
         var reloads = 0
@@ -45,6 +50,7 @@ class WidgetSyncTest {
         }
         override val canPinWidgets = false
         override fun requestPinWidget(favouriteId: String, size: WidgetSize) = false
+        override fun removeWidgets() {}
     }
 
     /** Favourites whose stored list takes a moment to read, like DataStore's. */
@@ -56,7 +62,7 @@ class WidgetSyncTest {
         DepartureRepository(api, store, VirtualClock(start, testScheduler), backgroundScope, { "en" })
 
     private fun TestScope.sync(departures: DepartureRepository = departures()) =
-        WidgetSync(favourites, departures, store, bridge, VirtualClock(start, testScheduler), backgroundScope)
+        WidgetSync(favourites, settings, departures, store, bridge, VirtualClock(start, testScheduler), backgroundScope)
 
     private fun snapshot(): WidgetSnapshot = assertNotNull(WidgetSnapshot.decode(store.files[WidgetSnapshot.FILE_NAME]))
 
@@ -93,6 +99,20 @@ class WidgetSyncTest {
     }
 
     @Test
+    fun widgetsFollowTheLanguagePickedInSettings() = runTest {
+        sync().start()
+        advanceTimeBy(1.seconds)
+        assertNull(snapshot().language, "the phone's")
+        settings.update { it.copy(language = AppLanguage.Dutch) }
+        advanceTimeBy(1.seconds)
+        assertEquals("nl", snapshot().language)
+        assertEquals(2, bridge.reloads)
+        settings.update { it.copy(theme = AppTheme.Dark) }
+        advanceTimeBy(1.seconds)
+        assertEquals(2, bridge.reloads, "widgets keep the phone's theme")
+    }
+
+    @Test
     fun backgroundRefreshFetchesTwoPagesForAboutAnHour() = runTest {
         api.tripsByRoute[zdAsd] = Result.success(tripsOf(trip("2026-12-21T08:14"), trip("2026-12-21T08:19"), trip("2026-12-21T08:23")))
         api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:23"), trip("2026-12-21T08:29"), trip("2026-12-21T08:44"), trip("2026-12-21T09:05")))
@@ -122,6 +142,64 @@ class WidgetSyncTest {
         sync.write()
 
         assertEquals(listOf("08:14", "08:22", "08:29", "08:44"), snapshot().times("work"))
+    }
+
+    @Test
+    fun aCancelledLastTrainDoesNotComeBackFromTheOldList() = runTest {
+        api.tripsByRoute[zdAsd] = Result.success(tripsOf(trip("2026-12-21T08:14"), trip("2026-12-21T08:19")))
+        api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:29"), trip("2026-12-21T08:44")))
+        val departures = departures()
+        val sync = sync(departures)
+        sync.refresh(listOf("work"))
+
+        api.tripsByRoute[zdAsd] = Result.success(tripsOf(trip("2026-12-21T08:14"), trip("2026-12-21T08:19"), trip("2026-12-21T08:29", cancelled = true)))
+        departures.refresh(RouteKey("ZD", "ASD"))
+        sync.write()
+        assertEquals(listOf("08:14", "08:19", "08:44"), snapshot().times("work"))
+    }
+
+    @Test
+    fun everyBackgroundRefreshRenewsTheSecondPage() = runTest {
+        api.tripsByRoute[zdAsd] = Result.success(tripsOf(trip("2026-12-21T08:14"), trip("2026-12-21T08:19")))
+        api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:29"), trip("2026-12-21T08:44")))
+        val sync = sync()
+        sync.refresh(listOf("work"))
+        api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:29", delayMinutes = 4), trip("2026-12-21T08:44")))
+        sync.refresh(listOf("work"))
+        assertEquals(ams("2026-12-21T08:19"), api.tripsCalls.last().dateTime, "after NS's first page, not after the trains kept from before")
+        assertEquals(listOf("08:14", "08:19", "08:33", "08:44"), snapshot().times("work"))
+    }
+
+    @Test
+    fun trainsFromBeforeTheClockMovedBackLoseToFreshOnes() = runTest {
+        api.laterResult = Result.success(tripsOf())
+        val clock = VirtualClock(start, testScheduler).apply { changed = 60.minutes }
+        fun departures() = DepartureRepository(api, store, clock, backgroundScope, { "en" })
+        fun sync(departures: DepartureRepository) = WidgetSync(favourites, settings, departures, store, bridge, clock, backgroundScope)
+        // An hour ahead, these trains would have left: list later ones.
+        api.tripsByRoute[zdAsd] = Result.success(tripsOf(trip("2026-12-21T09:19"), trip("2026-12-21T09:29")))
+        sync(departures()).refresh(listOf("work"))
+
+        clock.changed = Duration.ZERO
+        api.tripsByRoute[zdAsd] = Result.success(tripsOf(trip("2026-12-21T08:19"), trip("2026-12-21T09:19", delayMinutes = 3), trip("2026-12-21T09:29")))
+        val departures = departures()
+        val sync = sync(departures)
+        departures.refresh(RouteKey("ZD", "ASD"))
+        sync.write()
+        assertEquals(listOf("08:19", "09:22", "09:29"), snapshot().times("work"))
+        assertEquals(start.epochSeconds, snapshot().route("work")!!.fetchedAtEpochSeconds)
+    }
+
+    @Test
+    fun startDeletesDepartureFilesNoFavouriteUses() = runTest {
+        store.files["departures-ZD-HLM.json"] = "{}"
+        favourites.ready.value = false
+        sync().start()
+        runCurrent()
+        assertTrue("departures-ZD-HLM.json" in store.files, "not before the favourites are read")
+        favourites.ready.value = true
+        runCurrent()
+        assertFalse("departures-ZD-HLM.json" in store.files)
     }
 
     @Test
@@ -164,7 +242,7 @@ class WidgetSyncTest {
         api.laterResult = Result.success(tripsOf(trip("2026-12-21T08:44")))
         sync().refresh(listOf("work"))
 
-        // The app starts again: its departure cache has only the first page.
+        // The app starts again: the second page comes from its files.
         val restarted = sync()
         restarted.write()
         assertEquals(listOf("08:14", "08:44"), snapshot().times("work"))

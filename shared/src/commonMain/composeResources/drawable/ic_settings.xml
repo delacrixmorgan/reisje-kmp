@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reisje icon set: 24 grid, round caps and joins, 2.2 stroke (DESIGN.md §6 Icons). Tinted in code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M10.37 5.19L10.61 2.70L13.39 2.70L13.63 5.19L15.66 6.03L17.59 4.44L19.56 6.41L17.97 8.34L18.81 10.37L21.30 10.61L21.30 13.39L18.81 13.63L17.97 15.66L19.56 17.59L17.59 19.56L15.66 17.97L13.63 18.81L13.39 21.30L10.61 21.30L10.37 18.81L8.34 17.97L6.41 19.56L4.44 17.59L6.03 15.66L5.19 13.63L2.70 13.39L2.70 10.61L5.19 10.37L6.03 8.34L4.44 6.41L6.41 4.44L8.34 6.03z" android:fillColor="#00000000" android:strokeColor="#FF000000" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M12 9.2a2.8 2.8 0 1 1 0 5.6a2.8 2.8 0 1 1 0 -5.6z" android:fillColor="#00000000" android:strokeColor="#FF000000" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

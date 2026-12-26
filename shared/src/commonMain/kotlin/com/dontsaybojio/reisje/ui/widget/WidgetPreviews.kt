@@ -101,22 +101,25 @@ fun MediumWidget(route: WidgetRouteUi, content: WidgetContent, modifier: Modifie
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.width(134.dp).fillMaxHeight()) {
                 RouteLines(route, c)
-                Spacer(Modifier.weight(1f))
                 when (content) {
                     is WidgetContent.Trains -> {
-                        CountdownNumber(content.next.minutesLeft, CountdownSize.Widget, Modifier.align(Alignment.End), color = c.number)
+                        Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) { TimeAndChip(content.next, route.color, c, dark) }
+                        Spacer(Modifier.weight(1f))
+                        CountdownNumber(content.next.minutesLeft, CountdownSize.Widget, Modifier.align(Alignment.End), color = c.number)
                     }
-                    else -> Message(content, c)
+                    else -> {
+                        Spacer(Modifier.weight(1f))
+                        Message(content, c)
+                    }
                 }
             }
             if (content is WidgetContent.Trains && content.later.isNotEmpty()) {
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(Shapes.innerPanel).background(c.panel).padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                    Modifier.weight(1f).fillMaxHeight().clip(Shapes.innerPanel).background(c.panel).padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
                     content.later.forEach { train ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Text(train.time(), ReisjeTheme.type.listTime.copy(fontSize = 17.sp), color = c.text, maxLines = 1)
                             Spacer(Modifier.width(8.dp))
                             TrainTypeChip(train.trainType, on = if (dark) null else route.color)

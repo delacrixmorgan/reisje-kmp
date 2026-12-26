@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo arrow, same drawing as the app icon (DESIGN.md §6 App icon). Fills its tile: the margin is part of it. Tinted in code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M4.78 12H18.66M12.8 6.14L18.66 12L12.8 17.86" android:fillColor="#00000000" android:strokeColor="#FF000000" android:strokeWidth="2.91" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

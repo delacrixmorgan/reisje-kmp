@@ -44,6 +44,16 @@ class StationRepositoryTest {
     }
 
     @Test
+    fun aListFromBeforeTheClockMovedBackIsDownloadedAgain() = runTest {
+        repo().stations()
+        clock += (-30).days
+        val repo = repo()
+        repo.stations()
+        repo.stations()
+        assertEquals(2, api.stationsCalls)
+    }
+
+    @Test
     fun aNewInstanceReadsTheFileInsteadOfTheNetwork() = runTest {
         repo().stations()
         clock += 3.days

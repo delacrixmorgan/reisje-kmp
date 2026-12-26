@@ -16,6 +16,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -39,7 +40,9 @@ fun train(planned: String, delayMinutes: Int = 0, ride: Int = 11, type: String =
 
 /** A clock that follows the test scheduler's virtual time, starting at [start]. */
 class VirtualClock(private val start: Instant, private val scheduler: TestCoroutineScheduler) : Clock {
-    override fun now(): Instant = start + scheduler.currentTime.milliseconds
+    /** The phone's clock was changed by this much. */
+    var changed = Duration.ZERO
+    override fun now(): Instant = start + scheduler.currentTime.milliseconds + changed
 }
 
 class InMemoryFileStore : FileStore {
@@ -51,6 +54,7 @@ class InMemoryFileStore : FileStore {
         files[name] = text
     }
     override suspend fun delete(name: String) { files.remove(name) }
+    override suspend fun names(): List<String> = files.keys.toList()
 }
 
 /** Answers from a queue of results; records every call. */

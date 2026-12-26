@@ -58,11 +58,18 @@ enum Figtree {
     static func extraBold(_ size: CGFloat) -> Font { .custom("Figtree-ExtraBold", fixedSize: size) }
 }
 
+/// `String(localized:)` in the app's language instead of the phone's. (A `Text("…")` follows `\.locale` by itself.)
+func translated(_ text: LocalizedStringResource, _ locale: Locale) -> String {
+    var text = text
+    text.locale = locale
+    return String(localized: text)
+}
+
 /// "7 min", "1 h 2 min", or "Now".
-func minutesText(_ minutes: Int) -> String {
-    if minutes <= 0 { return String(localized: "Now") }
-    if minutes < 60 { return String(localized: "\(minutes) min") }
-    return String(localized: "\(minutes / 60) h \(minutes % 60) min")
+func minutesText(_ minutes: Int, _ locale: Locale) -> String {
+    if minutes <= 0 { return translated("Now", locale) }
+    if minutes < 60 { return translated("\(minutes) min", locale) }
+    return translated("\(minutes / 60) h \(minutes % 60) min", locale)
 }
 
 struct RouteWidgetView: View {
@@ -83,6 +90,7 @@ struct RouteWidgetView: View {
 
     var body: some View {
         content
+            .environment(\.locale, entry.locale)
             .widgetURL(URL(string: route.map { "reisje://route/\($0.id)" } ?? "reisje://home"))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(sentence)
@@ -103,32 +111,33 @@ struct RouteWidgetView: View {
 
     /// "To work. Zaandam to Amsterdam C. 08:14, leaves in 2 minutes." (DESIGN.md §9)
     private var sentence: String {
-        guard let route else { return messageLines(entry.state, entry.content).joined(separator: ". ") }
+        let locale = entry.locale
+        guard let route else { return messageLines(entry.state, entry.content, entry.locale).joined(separator: ". ") }
         var parts = [String]()
         if !route.name.isEmpty { parts.append(route.name) }
-        parts.append(String(localized: "\(route.from) to \(route.to)"))
+        parts.append(translated("\(route.from) to \(route.to)", locale))
         switch entry.content {
         case .trains(let next, _):
-            let leaves = next.minutesLeft <= 0 ? String(localized: "leaving now") : String(localized: "leaves in \(next.minutesLeft) minutes")
+            let leaves = next.minutesLeft <= 0 ? translated("leaving now", locale) : translated("leaves in \(next.minutesLeft) minutes", locale)
             parts.append("\(next.time), \(leaves)")
         default:
-            parts.append(contentsOf: messageLines(entry.state, entry.content))
+            parts.append(contentsOf: messageLines(entry.state, entry.content, entry.locale))
         }
         return parts.joined(separator: ". ") + "."
     }
 }
 
 /// Title and body for everything that isn't a countdown.
-func messageLines(_ state: WidgetState, _ content: WidgetContent) -> [String] {
+func messageLines(_ state: WidgetState, _ content: WidgetContent, _ locale: Locale) -> [String] {
     switch state {
-    case .deleted: return [String(localized: "Route deleted"), String(localized: "Touch and hold, then Edit Widget to pick another route.")]
-    case .noRoutes: return [String(localized: "No routes yet"), String(localized: "Add a route in Reisje.")]
-    case .noData: return [String(localized: "No times yet"), String(localized: "Open Reisje to update the times.")]
+    case .deleted: return [translated("Route deleted", locale), translated("Touch and hold, then Edit Widget to pick another route.", locale)]
+    case .noRoutes: return [translated("No routes yet", locale), translated("Add a route in Reisje.", locale)]
+    case .noData: return [translated("No times yet", locale), translated("Open Reisje to update the times.", locale)]
     case .showing:
         if case .firstTomorrow(let train) = content {
-            return [String(localized: "No more trains tonight"), String(localized: "First train \(train.time)")]
+            return [translated("No more trains tonight", locale), translated("First train \(train.time)", locale)]
         }
-        return [String(localized: "No times yet"), String(localized: "Open Reisje to update the times.")]
+        return [translated("No times yet", locale), translated("Open Reisje to update the times.", locale)]
     }
 }
 
@@ -154,7 +163,7 @@ private struct HomeView: View {
         } else {
             VStack(alignment: .leading) {
                 Spacer(minLength: 0)
-                Message(lines: messageLines(entry.state, entry.content), palette: palette)
+                Message(lines: messageLines(entry.state, entry.content, entry.locale), palette: palette)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -163,14 +172,17 @@ private struct HomeView: View {
     private func leftColumn(_ route: WidgetSnapshot.Route) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             RouteLines(route: route, palette: palette)
-            Spacer(minLength: 4)
+            if medium, case .trains(let next, _) = entry.content {
+                // Time and type belong to the route; the countdown has the bottom right to itself.
+                BottomRow(train: next, then: [], chip: true, palette: palette)
+                    .padding(.top, 4)
+            }
+            Spacer(minLength: medium ? 0 : 4)
             switch entry.content {
             case .trains(let next, let later):
                 CountdownNumber(minutes: next.minutesLeft, color: palette.number)
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                if medium {
-                    BottomRow(train: next, then: [], chip: true, palette: palette)
-                } else {
+                if !medium {
                     // Whatever fits this phone's small widget (an iPhone's is narrower than the 170 mock-up):
                     // "08:14 [IC] then 7, 11", then one number, then without the chip, then the time and chip only.
                     let then = WidgetCountdown.thenMinutes(later)
@@ -184,7 +196,7 @@ private struct HomeView: View {
                     }
                 }
             default:
-                Message(lines: messageLines(entry.state, entry.content), palette: palette)
+                Message(lines: messageLines(entry.state, entry.content, entry.locale), palette: palette)
             }
         }
     }
@@ -273,20 +285,23 @@ private struct Chip: View {
 
 /// The medium widget's panel: the three trains after the next one.
 private struct Panel: View {
+    @Environment(\.locale) private var locale
     let trains: [WidgetTrain]
     let palette: WidgetPalette
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 0) {
             ForEach(trains, id: \.self) { train in
                 ViewThatFits(in: .horizontal) {
                     row(train, chip: true)
                     row(train, chip: false)
                 }
+                .frame(maxHeight: .infinity) // equal shares of the panel's height
             }
         }
         .foregroundStyle(palette.text)
         .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: 16).fill(palette.panel))
     }
@@ -297,7 +312,7 @@ private struct Panel: View {
             Text(train.time).font(Figtree.medium(16)).monospacedDigit().fixedSize()
             if chip { Chip(type: train.trainType, palette: palette).fixedSize() }
             Spacer(minLength: 4)
-            Text(minutesText(train.minutesLeft)).font(Figtree.extraBold(17)).monospacedDigit().fixedSize()
+            Text(minutesText(train.minutesLeft, locale)).font(Figtree.extraBold(17)).monospacedDigit().fixedSize()
         }
     }
 }
@@ -319,6 +334,7 @@ private struct Message: View {
 
 /// A ring that fills as departure nears, with the minutes inside.
 private struct CircularView: View {
+    @Environment(\.locale) private var locale
     let content: WidgetContent
 
     var body: some View {
@@ -334,7 +350,7 @@ private struct CircularView: View {
                         Text("min").font(Figtree.bold(11))
                     }
                 } else {
-                    Text(minutesText(next.minutesLeft)).font(Figtree.bold(10)).minimumScaleFactor(0.6)
+                    Text(minutesText(next.minutesLeft, locale)).font(Figtree.bold(10)).minimumScaleFactor(0.6)
                 }
             }
             .gaugeStyle(.accessoryCircularCapacity)
@@ -350,6 +366,7 @@ private struct CircularView: View {
 
 /// "→ Amsterdam C." / "08:14 · in 2 min" / "then 7, 11 min".
 private struct RectangularView: View {
+    @Environment(\.locale) private var locale
     let route: WidgetSnapshot.Route?
     let state: WidgetState
     let content: WidgetContent
@@ -361,14 +378,14 @@ private struct RectangularView: View {
             }
             switch (route, content) {
             case (.some, .trains(let next, let later)):
-                Text(next.minutesLeft <= 0 ? "\(next.time) · \(minutesText(0))" : "\(next.time) · in \(minutesText(next.minutesLeft))")
+                Text(next.minutesLeft <= 0 ? "\(next.time) · \(minutesText(0, locale))" : "\(next.time) · in \(minutesText(next.minutesLeft, locale))")
                     .font(Figtree.extraBold(17)).monospacedDigit()
                 let then = later.map(\.minutesLeft).filter { (1...59).contains($0) }.prefix(2)
                 if !then.isEmpty {
                     Text("then \(then.map(String.init).joined(separator: ", ")) min").font(Figtree.semibold(14)).monospacedDigit()
                 }
             default:
-                ForEach(messageLines(state, content), id: \.self) { Text($0).font(Figtree.semibold(14)) }
+                ForEach(messageLines(state, content, locale), id: \.self) { Text($0).font(Figtree.semibold(14)) }
             }
         }
         .lineLimit(1)
@@ -379,14 +396,15 @@ private struct RectangularView: View {
 
 /// Above the clock: "08:14 · in 2 min". System font only.
 private struct InlineView: View {
+    @Environment(\.locale) private var locale
     let state: WidgetState
     let content: WidgetContent
 
     var body: some View {
         if case .trains(let next, _) = content {
-            Text(next.minutesLeft <= 0 ? "\(next.time) · \(minutesText(0))" : "\(next.time) · in \(minutesText(next.minutesLeft))")
+            Text(next.minutesLeft <= 0 ? "\(next.time) · \(minutesText(0, locale))" : "\(next.time) · in \(minutesText(next.minutesLeft, locale))")
         } else {
-            Text(messageLines(state, content).first ?? "")
+            Text(messageLines(state, content, locale).first ?? "")
         }
     }
 }
