@@ -21,7 +21,7 @@ If you take the same train every week, you don't need a journey planner. You nee
 
 Reisje (Dutch for "little trip") shows that number, big, the moment you open it, or on your home screen without opening anything. Save the routes you take once, and there is nothing left to search, plan or scroll through.
 
-> **Status:** in development (0.1.0), and not in the App Store or on Google Play yet. What's left is in [PLAN.md](PLAN.md).
+> **Status:** in development (0.1.0), and not in the App Store or on Google Play yet. A version for the browser is built, but not online yet. What's left is in [PLAN.md](PLAN.md) and the [web plan](docs/web-plan.md).
 
 ## What it does
 
@@ -124,7 +124,7 @@ Where the app taught us something the drawings didn't, the design changed and [D
 
 ## Under the hood
 
-One Kotlin Multiplatform codebase, with the same Compose Multiplatform UI on both platforms. The widgets are native: WidgetKit on iOS, Jetpack Glance on Android.
+One Kotlin Multiplatform codebase, with the same Compose Multiplatform UI on iOS, Android and the web (Kotlin/Wasm). The widgets are native: WidgetKit on iOS, Jetpack Glance on Android. The web has none.
 
 ```mermaid
 flowchart LR
@@ -144,11 +144,12 @@ The app and widgets never call NS directly. A small proxy adds the API key, cach
 ./gradlew :androidApp:installDebug
 ```
 
-iOS, the proxy, tests and deployment are in the [development guide](docs/development.md).
+iOS, the web, the proxy, tests and deployment are in the [development guide](docs/development.md).
 
 ## Read more
 
 - [PLAN.md](PLAN.md): product and technical decisions, phases, and what's still to do
+- [Web plan](docs/web-plan.md): the same for the browser version
 - [DESIGN.md](DESIGN.md): the design language
 - [Development guide](docs/development.md): run, test and deploy
 - [PRIVACY.md](PRIVACY.md): the privacy policy

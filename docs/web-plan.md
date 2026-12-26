@@ -1,6 +1,6 @@
 # Web (Wasm): build plan
 
-Date: 2026-12-26. Status: W0 to W4 are built and tested locally; the CI job hasn't run yet. Still open from W1: deploy the proxy, and open the site on a real iPhone. Still open from W3: Firefox, a real iPhone and Android phone, and listening with VoiceOver and NVDA. Still open from W4: a real iPhone and Android phone. W5 waits for NS.
+Date: 2026-12-26. Status: W0 to W4 are built and tested, also by CI's web job on GitHub. Still open from W1: deploy the proxy (on 26 December it still answered without CORS headers), and open the site on a real iPhone. Still open from W3: Firefox, a real iPhone and Android phone, and listening with VoiceOver and NVDA. Still open from W4: a real iPhone and Android phone. W5: the workflow and the texts are ready; going live waits for NS, the proxy and the domain.
 
 **Goal:** Reisje in the browser, from the same `shared` code and Compose UI, through the `wasmJs` target. Everything the app does except home-screen widgets. Hosted on **GitHub Pages**.
 
@@ -66,7 +66,7 @@ Hosting is decided: GitHub Pages. The first four below are yours to confirm; the
 | Not for online businesses or commercial services | Fine for a free app without ads |
 | GitHub logs visitors' IP addresses | Goes in PRIVACY.md |
 
-To check on the first deploy: whether Pages compresses `.wasm` files. Without that, the download is about 14 MB instead of 4.9 MB, which would need our own compression or another host.
+Pages compresses `.wasm` files: another project's file of 12.1 MB arrives as 4.6 MB (checked on `egui.rs`, 26 December). Without that, our download would be about 14 MB. Still to check with our own files on the first deploy.
 
 ---
 
@@ -142,12 +142,13 @@ To check on the first deploy: whether Pages compresses `.wasm` files. Without th
 ### Phase W5 · Release
 
 - [ ] **NS terms** cover a public website, and the quota allows for it.
-- [ ] Make the repo public (or pick another option above), then set Pages' source to **GitHub Actions**.
-- [ ] A `pages.yml` workflow: test, build, `upload-pages-artifact`, `deploy-pages`. Started by hand at first; on every push to `main` once it's launched.
-- [ ] The subdomain: a CNAME record to `delacrixmorgan.github.io`, the domain verified on GitHub, HTTPS enforced. Location and the service worker need HTTPS.
-- [ ] Check that the proxy allows the final origin (`proxy/src/cors.ts`; `github.io` isn't in there), and deploy it.
+- [x] Make the repo public (or pick another option above), then set Pages' source to **GitHub Actions**.
+- [x] A `pages.yml` workflow: test, build, `upload-pages-artifact`, `deploy-pages`. **Started by hand only**, from `main`. It hasn't run yet: GitHub only shows it once it's on `main`. How to start it, and the steps before the first time: [development.md](development.md#publish-the-website).
+- [ ] The subdomain (suggested: `reisje.dontsaybojio.com`): verify the domain on GitHub, set it in the Pages settings, and only then add a CNAME record to `delacrixmorgan.github.io`; enforce HTTPS. Location and the service worker need HTTPS.
+- [ ] Deploy the proxy. Its code allows every subdomain of `dontsaybojio.com` (`proxy/src/cors.ts`; `github.io` isn't in there), but the deployed one doesn't have that yet.
 - [ ] First deploy: check `.wasm` compression, fonts, and a hard reload.
-- [ ] Update PRIVACY.md (browser storage, location in the browser, GitHub's logs), README, PLAN.md, `development.md`, and links to the stores.
+- [x] Update PRIVACY.md (browser storage, location in the browser, GitHub's logs), README, PLAN.md and `development.md`.
+- [ ] Once they're live: the site's address and links to the stores in the README.
 - [ ] Dutch review of the new texts, together with phase 7's.
 
 **Done when:** the public address works in the supported browsers on a fresh device, and older ones get the "please update" page (built in W4).

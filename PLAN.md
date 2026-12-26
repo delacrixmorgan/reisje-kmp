@@ -225,6 +225,10 @@ Each phase lists its tasks, then **Done when**, which is how we know it's finish
 - [ ] Attribution: an "Information from NS" line if the NS terms require it.
 - [ ] TestFlight and Play internal testing; fix; submit to both stores.
 
+### Web
+
+The browser version has its own plan, with phases W0 to W5: [docs/web-plan.md](docs/web-plan.md). It shares the proxy, the NS terms and the Dutch review with phases 7 and 8.
+
 ---
 
 ## Risks

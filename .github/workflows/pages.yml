@@ -1,0 +1,46 @@
+name: Deploy website
+
+# Only by hand: Actions ▸ Deploy website ▸ Run workflow, or `gh workflow run pages.yml`.
+# Before the first time, see "Publish the website" in docs/development.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time. A deploy that has started is finished, so the site is never half replaced.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      # The same as the web job in ci.yml. checkSiteSize builds the site into webApp/build/site.
+      - run: ./gradlew :shared:wasmJsBrowserTest :webApp:checkSiteSize --console=plain
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: webApp/build/site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # GitHub lets only the main branch deploy to this environment.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
