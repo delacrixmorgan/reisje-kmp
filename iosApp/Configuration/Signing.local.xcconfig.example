@@ -1,0 +1,3 @@
+// Copy to Signing.local.xcconfig (ignored by git) and fill in your own team's ID:
+// developer.apple.com/account > Membership details > Team ID.
+DEVELOPMENT_TEAM = XXXXXXXXXX

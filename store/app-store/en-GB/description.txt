@@ -1,0 +1,41 @@
+How many minutes until your train leaves? Reisje shows you, big, the moment you open it. Or on your Home Screen and Lock Screen, without opening anything.
+
+Save the routes you take in the Netherlands, and Reisje counts down to the next direct train on each one. No planning, no searching, no scrolling through a departure board.
+
+LIVE COUNTDOWN
+• Minutes to the actual departure time, so a delay changes the countdown
+• Rounded down, so you never think you have longer than you do
+• The next three trains right below, with ride time and train type (Intercity or Sprinter)
+
+TRAIN WIDGETS FOR YOUR HOME SCREEN AND LOCK SCREEN
+• Home Screen: small for one train, medium with the trains after it, in the route's own colour
+• Lock Screen: your next train without unlocking your iPhone
+• Every widget shows the route you pick
+• Tap it to see all later trains
+
+THE RIGHT ROUTE AT THE RIGHT TIME
+• Work in the morning, home in the evening: give a route days and hours, and it moves to the top by itself
+• Save as many routes as you like, with a name and a colour
+• Save the way back in the same go
+
+DIRECT TRAINS ONLY
+• Trips with a change are left out, and so are cancelled trains
+• See departure and arrival times for later trains on your route
+
+WORKS WHEN THE SIGNAL DOESN'T
+• No connection? Reisje keeps showing the last known times, and tells you they're estimates
+
+PRIVATE BY DESIGN
+• No account, no ads, no tracking
+• Your routes are saved on your phone
+• Location is optional. It's only used to suggest the nearest station, and it never leaves your phone
+
+Reisje is for commuters, students, expats and anyone who takes the same train more than once: Amsterdam to Utrecht, Haarlem to Leiden, Rotterdam to Den Haag, or any two Dutch stations with a direct train between them.
+
+In English and Dutch, with a light and a dark theme.
+
+Good to know: Reisje doesn't plan trips with changes, sell tickets or show platforms.
+
+Train times come from NS (Nederlandse Spoorwegen) travel information. Reisje is an independent app. It isn't made by, affiliated with or endorsed by NS.
+
+Questions or ideas? reisje@dontsaybojio.com

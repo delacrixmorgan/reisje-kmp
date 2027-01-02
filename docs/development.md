@@ -19,7 +19,7 @@ You need a JDK (CI uses 21) and Android Studio for Android (8.0 or later), and a
 
 1. **Proxy** (iOS debug builds, or to test proxy changes): start it with `npm run dev` in `proxy/` ([first-time setup](#for-development-on-your-mac)).
 2. **Android**: `./gradlew :androidApp:installDebug` (or run `androidApp` from Android Studio). Debug builds call the deployed proxy. To use the local one, set the debug `PROXY_BASE_URL` in `androidApp/build.gradle.kts` to `http://localhost:8787` and run `adb reverse tcp:8787 tcp:8787`.
-3. **iOS**: open `iosApp/iosApp.xcodeproj`, run the `iosApp` scheme on a simulator. Debug builds call `http://localhost:8787`. For a device, set your team in `iosApp/project.yml` (`DEVELOPMENT_TEAM`) and register the App Group `group.com.dontsaybojio.reisje`.
+3. **iOS**: open `iosApp/iosApp.xcodeproj`, run the `iosApp` scheme on a simulator. Debug builds call `http://localhost:8787`. For a device, copy `iosApp/Configuration/Signing.local.xcconfig.example` to `Signing.local.xcconfig` (git ignores it), fill in your team ID, and register the App Group `group.com.dontsaybojio.reisje`. The version and build number are in `iosApp/Configuration/Shared.xcconfig`.
 4. **Web**: `./gradlew :webApp:wasmJsBrowserDevelopmentRun` opens it on `http://localhost:8080`. It calls the deployed proxy, which must have the CORS headers from `proxy/src/cors.ts` (deploy it after changing them). To use the local one, set `proxyBaseUrl` in `webApp/.../Main.kt` to `http://localhost:8787`. The finished site is built with `./gradlew :webApp:site`, into `webApp/build/site` ([more](#the-website)).
 
 After adding or updating an npm package for the web, run `./gradlew kotlinWasmUpgradeYarnLock` and commit `kotlin-js-store/`. Without that, the build stops with "Lock file was changed".
@@ -160,7 +160,7 @@ Each client (IP address) can cause 120 requests to NS per minute; cached answers
 
 - **Monitoring and a quota alert:** `GET /health` only shows that the proxy is up, not that NS is answering.
 
-The rest of the release work (store listings, privacy, TestFlight and Play testing) is phase 8 in [PLAN.md](../PLAN.md).
+The rest of the release work is phase 8 in [PLAN.md](../PLAN.md), step by step in [App Store release](../store/app-store/README.md) and [Google Play release](../store/google-play/README.md).
 
 **Later changes**
 

@@ -1,0 +1,9 @@
+// Both build types, app and widget. The App Store refuses a widget whose version differs from the app's.
+
+// What people see. It can only go up after the first release.
+MARKETING_VERSION = 2026.1
+// Raise this for every upload, also when the version stays the same.
+CURRENT_PROJECT_VERSION = 1
+
+// Your Apple team, in a file git ignores: copy Signing.local.xcconfig.example to Signing.local.xcconfig.
+#include? "Signing.local.xcconfig"

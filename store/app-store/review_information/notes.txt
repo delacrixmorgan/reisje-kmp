@@ -1,0 +1,11 @@
+Reisje shows the minutes until the next direct train between two stations in the Netherlands. There is no account, no sign-in and no purchase. Everything works anywhere in the world; you don't need to be in the Netherlands.
+
+To try it:
+1. Tap "Get started", then "Skip" or "I'll pick stations myself". That screen is a choice between two ways to start, and both work fully. "Use my location" opens the system prompt; location only fills in the nearest Dutch station, is compared on the device and is never sent.
+2. Tap "Add your first route" and choose From "Haarlem", To "Amsterdam Centraal". It has direct trains all day. Tap "Save favourite".
+3. The countdown to the next train appears on Home. Tap it for later trains.
+4. Widgets: open the route, tap ···, then "Add as widget" for the steps. There are Home Screen and Lock Screen widgets.
+
+Between about 01:00 and 05:00 Dutch time (CET/CEST), few or no trains run. The app then shows the next one or says there are no direct trains; this is not an error.
+
+Train times come from the NS (Nederlandse Spoorwegen) travel information API, through our own server. Reisje is independent and not affiliated with NS; the listing says so.

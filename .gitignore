@@ -26,6 +26,7 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 iosApp/build/
+iosApp/Configuration/Signing.local.xcconfig
 
 # Node / Cloudflare
 node_modules/
