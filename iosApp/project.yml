@@ -33,6 +33,13 @@ targets:
             echo "Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \"YES\""
             exit 0
           fi
+          # Xcode opened from the Dock does not read ~/.zshrc, so JAVA_HOME can be missing: use Android Studio's JDK.
+          if [ -z "$JAVA_HOME" ] && ! /usr/libexec/java_home >/dev/null 2>&1; then
+            STUDIO_JDK="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+            if [ -x "$STUDIO_JDK/bin/java" ]; then
+              export JAVA_HOME="$STUDIO_JDK"
+            fi
+          fi
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode
     settings:
