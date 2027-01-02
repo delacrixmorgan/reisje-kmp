@@ -14,6 +14,7 @@
 		2FE4D33EBCF3F652D94889F3 /* SpikeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 864B8690E48E3A2B0201EF0A /* SpikeUITests.swift */; };
 		44405ABBC83C1427B33FA0A7 /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 899C1FEACDED63D0F1B98AA8 /* WidgetData.swift */; };
 		5B2E9CACC4A46D8A8CC7256F /* WidgetContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDACB69FDD9B08BB90003F1C /* WidgetContent.swift */; };
+		5F29C5BA12F3BCB15DC2C35A /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2A50FB95A70177D4FA09D797 /* AppIcon.icon */; };
 		63174D69BA135F08E3B84EA6 /* figtree_medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F43D8C0DB2E75B0A78CD511F /* figtree_medium.ttf */; };
 		69401821EF8BD9C73681598C /* HomeScreenWidgetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7347CB089E5425C4E76B08DD /* HomeScreenWidgetUITests.swift */; };
 		6B2031D9196667F65FD358E5 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 37A6BA4C5AAF06904D9C889E /* InfoPlist.strings */; };
@@ -70,6 +71,7 @@
 		102E1971C48803D7DCB7C35B /* figtree_bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = figtree_bold.ttf; sourceTree = "<group>"; };
 		1285E8A7B7E7359EA11B9591 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		1A057C2F678D93FF08A09B3D /* trips-zd-asd.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "trips-zd-asd.json"; sourceTree = "<group>"; };
+		2A50FB95A70177D4FA09D797 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		310E61D0D729B1CE903AB710 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		323906AFB18147ABEDEBDB38 /* iosAppUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		37025A8ED4C04AAF41BECD48 /* TripFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripFetcher.swift; sourceTree = "<group>"; };
@@ -106,6 +108,7 @@
 			isa = PBXGroup;
 			children = (
 				8B6C1F485E0CF8BB70C9DDD2 /* AppDelegate.swift */,
+				2A50FB95A70177D4FA09D797 /* AppIcon.icon */,
 				F543015C899423D4B01CEB2E /* Assets.xcassets */,
 				C117AD187833E2513BD2F553 /* Info.plist */,
 				C49B0B02429FBBC9F867DDE1 /* iosApp.entitlements */,
@@ -353,6 +356,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5F29C5BA12F3BCB15DC2C35A /* AppIcon.icon in Resources */,
 				22EA1CB33A17DCC6FC82406D /* Assets.xcassets in Resources */,
 				6B2031D9196667F65FD358E5 /* InfoPlist.strings in Resources */,
 				09FED4B446BD58DF150C455A /* PrivacyInfo.xcprivacy in Resources */,

@@ -293,13 +293,13 @@ Ship them as vector resources in `composeResources/drawable`.
 
 ### App icon
 
-The logo tile, full size: one ink arrow on yellow, flat. On a 1024 grid the shaft runs from 204 to 796 at y 512, the head opens 250 up and down at 45°, and the stroke is 124 with round caps and joins. The arrow sits 12 left of centre, because its heavy head makes a centred one look too far right.
+The logo tile, full size: one ink arrow on yellow, flat (on iOS, the arrow is Liquid Glass). On a 1024 grid the shaft runs from 204 to 796 at y 512, the head opens 250 up and down at 45°, and the stroke is 124 with round caps and joins. The arrow sits 12 left of centre, because its heavy head makes a centred one look too far right.
 
 | Version | Background | Arrow | File |
 |---|---|---|---|
-| iOS | yellow | ink | `AppIcon.appiconset/AppIcon.png` |
-| iOS, dark | ink | yellow | `AppIcon.appiconset/AppIcon-Dark.png` |
-| iOS, tinted | black | white; iOS adds the tint | `AppIcon.appiconset/AppIcon-Tinted.png` |
+| iOS | yellow | ink, Liquid Glass | `iosApp/iosApp/AppIcon.icon` |
+| iOS, dark | ink | yellow, Liquid Glass | the same file |
+| iOS, clear and tinted | glass, drawn by iOS | white; iOS adds the tint | the same file |
 | Android | yellow | ink; themed icons tint it | `mipmap-anydpi/ic_launcher.xml` |
 | Logo tile in the app | yellow (ink on Welcome) | ink (yellow on Welcome) | `ic_logo.xml` |
 | Launch screen, iOS | yellow | ink | `LaunchArrow.imageset`, `LaunchBackground.colorset` |
@@ -308,6 +308,8 @@ The logo tile, full size: one ink arrow on yellow, flat. On a 1024 grid the shaf
 | Loading page, web | yellow | ink | `webApp/.../resources/index.html` |
 | Browser tab and installed site, web | yellow, tile corners | ink | `icons/icon.svg`, `icon-192.png`, `icon-512.png` |
 | Home screen, web | yellow, no corners (the phone cuts them) | ink | `icons/icon-maskable-512.png`, `icons/apple-touch-icon.png` |
+
+`AppIcon.icon` is an Icon Composer file (Xcode 26 or later): the arrow is one glass layer, outlined instead of stroked, over a plain background. Its translucency is 0.2, because more turns the ink olive on yellow. iOS draws the highlights, shadow and corners, so the artwork stays flat. Xcode makes the flat icons for iOS 18 from the same file.
 
 Change the arrow in all of them together.
 
